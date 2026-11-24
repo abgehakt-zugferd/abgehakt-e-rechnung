@@ -45,6 +45,9 @@ jobs:
       - name: Pre-Push-Stand (schneller Weg nur bei sauberem Baum)
         run: .githooks/test_pre_push_schnellweg.sh
 
+      - name: Gleichlauf-Bootstrap (pip-audit Quelle muss Repo-Wurzel sein)
+        run: .githooks/test_gleichlauf_bootstrap.sh
+
       - name: Wachen (Schluessel-Mount und Schluesselordner)
         run: .githooks/test_wachen.sh
 
