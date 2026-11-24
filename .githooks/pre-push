@@ -76,8 +76,8 @@ fi
 # pip-audit-gleichlauf: bootstrap ende
 # App-Schleife: stdin schon gelesen ($push_refs); nur --push aufrufen.
 # Geprueft wird der Push-Commit, nie der Arbeitsbaum. Form wie README
-# (Hooks, die stdin schon selbst lesen); heredoc endet immer mit Newline,
-# siehe Fall K in test_pre_push_stand.sh.
+# (Hooks, die stdin schon selbst lesen). Das `|| [ -n … ]` ist hier redundant:
+# das heredoc endet immer mit Newline (wie Fall K in test_pre_push_stand.sh).
 if [ -n "$PIPAUDIT_PRUEFER" ]; then
     repo="$(git rev-parse --show-toplevel)"
     while read -r local_ref local_sha remote_ref remote_sha || [ -n "${local_sha:-}" ]; do
