@@ -5,7 +5,11 @@ dem Blick dessen, der Abgehakt betreibt: Was ist neu, was muss ich vor dem
 Wechsel tun, was sieht danach anders aus. Die einzelnen Pull Requests stehen in
 Klammern.
 
-## Nächste Fassung (noch nicht veröffentlicht, Stand seit v1.1.0)
+## Nächste Fassung (noch nicht veröffentlicht, Stand seit v1.2.0)
+
+Noch keine Änderungen.
+
+## v1.2.0 (2026-12-01)
 
 ### Neu
 
@@ -34,7 +38,6 @@ Klammern.
 
 - **Ländercode wird einheitlich bereinigt (#299).** Kundenformular, Ersteinrichtung und Firmenstammdaten entfernen Leerraum, schreiben groß und nehmen „DE“, wenn nichts steht; bisher war das in den drei Wegen verschieden. Beim Lesen (XML, Belegrollen) wird kein Land erfunden: ein leeres Land bleibt leer. Ein Käufer ohne Land bekommt kein CountryID-Element, Mustang meldet dafür den Fehler BR-11 und das Finalisieren wird blockiert; die Lieferanschrift ohne Land entfällt, der Block bleibt leer und die Rückfrage zur Warnung R008 greift. Ein leeres Kundenland lässt die Datenbank nicht mehr zu (neue Prüfbedingung, gilt für neue und geänderte Zeilen; Bestand mit `SELECT count(*) FROM customers WHERE country = ''` prüfen und die Bedingung danach mit `ALTER TABLE customers VALIDATE CONSTRAINT ck_customers_country_nicht_leer` vollenden). Für den Betrieb heißt das: nach dem Wechsel das Abbild neu bauen, die Migration läuft beim Start.
 
-### Sicherheit
 ### Sicherheit
 
 - **Python-Pakete mit bekannten Sicherheitslücken angehoben:** fastapi 0.162.0 mit starlette 1.10.0, python-multipart 0.0.33 (Formular- und Datei-Upload), cryptography 50.0.2, jinja2 3.1.6, pillow 13.0.0, python-dotenv 1.2.4, certifi 2026.10.23 und pypdf 7.0.0 (nur von den Tests benutzt). Für den Betrieb heißt das: nach dem Wechsel das Abbild neu bauen.
