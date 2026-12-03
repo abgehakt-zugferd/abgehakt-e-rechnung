@@ -39,8 +39,27 @@ push_refs=${push_refs%x}
 
 # pip-audit-gleichlauf: hook-vorlage
 # Gleichlauf der Auswerter-Kopie mit der Quelle (claude-global-skills).
+# Hat die App schon einen Trap, kommt rm -rf "${PIPAUDIT_TMP:-}" in ihren Trap.
+# EXIT-Trap vor dem Marker — ausserhalb des Blocks, den --alle vergleicht.
+# Fail-closed Trap-Lint (R1–R4): genau eine raeumende Form zaehlt,
+# trap '<body>' EXIT|0 mit rm -rf [--] "${PIPAUDIT_TMP:-}"|"$PIPAUDIT_TMP"
+# (Body oder Funktion vor dem Marker). Jedes weitere trap ausserhalb von
+# Kommentaren (auch per `;`, auch nacktes trap EXIT / trap - EXIT / trap -- /
+# SIGEXIT) → NICHT GEMESSEN; Ausnahme nur Signale ohne EXIT/0. Trap in
+# Fortsetzungszeile, if/while/Funktion/Subshell → nicht beurteilbar.
+# App-Beispiel mit eigenem Aufraeumen:
+#   trap 'rm -f "$REFS"; rm -rf "${PIPAUDIT_TMP:-}"' EXIT
+trap 'rm -rf "${PIPAUDIT_TMP:-}"' EXIT
+# pip-audit-gleichlauf: bootstrap v2
+PIPAUDIT_TMP=""
+PIPAUDIT_PRUEFER=""
 Q="${PIPAUDIT_QUELLE:-$HOME/Documents/claude/claude-global-skills}"
-if git -C "$Q" rev-parse --git-dir >/dev/null 2>&1; then
+# Checkout nur, wenn $Q selbst die Repo-Wurzel ist (nicht Unterordner).
+# Beide Seiten per cd/pwd -P — kein realpath (macOS-/bin/sh).
+Q_ABS="$(cd "$Q" 2>/dev/null && pwd -P)" || Q_ABS=""
+TOP="$(git -C "$Q" rev-parse --show-toplevel 2>/dev/null)" || TOP=""
+TOP_ABS="$(cd "$TOP" 2>/dev/null && pwd -P)" || TOP_ABS=""
+if [ -n "$Q_ABS" ] && [ -n "$TOP_ABS" ] && [ "$Q_ABS" = "$TOP_ABS" ]; then
     # Pruefprogramm UND Quelle kommen aus origin/main — der Arbeitsbaum
     # des Checkouts wird nie gelesen, ein Pull ist nicht noetig.
     git -C "$Q" fetch --quiet origin +refs/heads/main:refs/remotes/origin/main || {
@@ -50,28 +69,35 @@ if git -C "$Q" rev-parse --git-dir >/dev/null 2>&1; then
     # TMPDIR explizit: nacktes `mktemp -d` ignoriert TMPDIR auf macOS
     # (BSD) und landet in der Session-Tempdir — ohne Schreibrechte dort
     # (Sandbox) stirbt der Hook. Mit Vorlage gilt es auf BSD UND GNU.
-    tmp="$(mktemp -d "${TMPDIR:-/tmp}/pipaudit.XXXXXX")"
-    trap 'rm -rf "$tmp"' EXIT
-    git -C "$Q" archive refs/remotes/origin/main pip-audit-auswerter | tar -x -C "$tmp" || {
+    # Kein trap im Block — der App-Trap vor dem Marker raeumt auch bei exit 1.
+    PIPAUDIT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/pipaudit.XXXXXX")"
+    # Kein pipefail (/bin/sh): archive und tar getrennt, dann Datei pruefen.
+    PIPAUDIT_PRUEFER="$PIPAUDIT_TMP/pip-audit-auswerter/gleichlauf.py"
+    git -C "$Q" archive -o "$PIPAUDIT_TMP/q.tar" refs/remotes/origin/main pip-audit-auswerter \
+        && tar -xf "$PIPAUDIT_TMP/q.tar" -C "$PIPAUDIT_TMP" \
+        && [ -f "$PIPAUDIT_PRUEFER" ] || {
         echo "ROT: Gleichlauf NICHT GEMESSEN: kein pip-audit-auswerter auf origin/main unter $Q" >&2
         exit 1
     }
-    # Geprueft wird der Push-Commit aus der pre-push-stdin
-    # (local_ref local_sha remote_ref remote_sha), nie der Arbeitsbaum.
-    # Form wie die README-Vorlage (claude-global-skills #254). Hier redundant:
-    # das heredoc endet immer mit Newline, siehe Fall K in test_pre_push_stand.sh.
-    repo="$(git rev-parse --show-toplevel)"
-    while read -r local_ref local_sha remote_ref remote_sha || [ -n "${local_sha:-}" ]; do
-        [ -n "$local_sha" ] || continue
-        python3 "$tmp/pip-audit-auswerter/gleichlauf.py" --push "$local_sha" --repo "$repo" .githooks/pip-audit-auswerter --checkout "$Q" || exit 1
-    done <<EOF
-$(printf '%s' "$push_refs")
-EOF
 elif [ "$(git config --local --get pipaudit.gleichlauf)" = "pflicht" ]; then
     echo "ROT: Gleichlauf NICHT GEMESSEN: kein claude-global-skills-Checkout unter $Q (pipaudit.gleichlauf=pflicht)" >&2
     exit 1
 else
     echo "WARNUNG: Gleichlauf NICHT GEMESSEN: kein claude-global-skills-Checkout unter $Q" >&2
+fi
+# pip-audit-gleichlauf: bootstrap ende
+# App-Schleife: stdin schon gelesen ($push_refs); nur --push aufrufen.
+# Geprueft wird der Push-Commit, nie der Arbeitsbaum. Form wie README
+# (Hooks, die stdin schon selbst lesen). Das `|| [ -n … ]` ist hier redundant:
+# das heredoc endet immer mit Newline (wie Fall K in test_pre_push_stand.sh).
+if [ -n "${PIPAUDIT_PRUEFER:-}" ]; then
+    repo="$(git rev-parse --show-toplevel)"
+    while read -r local_ref local_sha remote_ref remote_sha || [ -n "${local_sha:-}" ]; do
+        [ -n "$local_sha" ] || continue
+        python3 "$PIPAUDIT_PRUEFER" --push "$local_sha" --repo "$repo" .githooks/pip-audit-auswerter --checkout "$Q" || exit 1
+    done <<EOF
+$(printf '%s' "$push_refs")
+EOF
 fi
 
 # Datenwache (#49): nur neu hinzukommende Zeilen der gepushten Commits.
