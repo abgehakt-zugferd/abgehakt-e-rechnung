@@ -20,8 +20,8 @@
         "documentLanguage": {{ (belegung.document_language if belegung and belegung.document_language else 'de') | tojson }},
         "paymentTerms": {{ ((belegung.payment_terms if belegung else None) or '') | tojson }},
         {# payment_terms_de/en: Kontext setzt sie leer für Auftragsentwürfe (#206). #}
-        "paymentTermsDe": {{ (payment_terms_de if payment_terms_de is defined else (company.payment_terms_default if company else '')) | tojson }},
-        "paymentTermsEn": {{ (payment_terms_en if payment_terms_en is defined else ((company.payment_terms_default_en if company else None) or '')) | tojson }},
+        "paymentTermsDe": {{ (payment_terms_de or '') | tojson }},
+        "paymentTermsEn": {{ (payment_terms_en or '') | tojson }},
         "invoiceType": {{ start_invoice_type | tojson }},
         "honorargutschriftFormWert": {{ belegart('self_billing').form_wert | tojson }}
     }</script>
