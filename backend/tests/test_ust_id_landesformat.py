@@ -102,6 +102,19 @@ def test_bearbeiten_zeigt_hinweis_bei_bestandsnummer(client, pg_session):
     assert HINWEIS in r.text
 
 
+def test_bearbeiten_zeigt_landesformat_nicht_als_fehler(client, pg_session):
+    """317-5: Speichern sperrt eine unveraenderte Bestandsnummer nicht, also
+    steht der Landesformat-Hinweis nicht im roten Fehlerfeld."""
+    from app.services.ust_id_muster import pruefe_ust_id_landesformat
+    kunde = _kunde(pg_session, LU_ZU_LANG)
+    meldung = pruefe_ust_id_landesformat(LU_ZU_LANG)
+    assert meldung
+    r = client.get(f"/customers/{kunde.id}/bearbeiten")
+    assert r.status_code == 200
+    assert f"Hinweis: {meldung}" in r.text
+    assert f"✗ {meldung}" not in r.text
+
+
 def test_passende_nummer_wird_gespeichert(client, pg_session):
     kunde = _kunde(pg_session, None)
     r = client.post(

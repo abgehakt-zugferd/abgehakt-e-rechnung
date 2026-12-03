@@ -276,3 +276,34 @@ def test_bearbeiten_behaelt_uebernommenen_hinweis_trotz_spaeterer_kundenaenderun
     assert antwort.status_code == 303, antwort.text
     pg_session.refresh(inv)
     assert inv.payment_terms == vorgabe
+
+
+_VORGABE_EN = "Payment due within 14 days without deduction."
+
+
+def test_bearbeiten_seite_belegt_auftragsentwurf_nicht_mit_englischer_vorgabe(
+    client, pg_session,
+):
+    """318-4: auch die englische Firmenvorgabe gehoert nicht in die
+    Vorbelegung eines Auftragsentwurfs (#206)."""
+    inv, _, firma = _entwurf(pg_session, None)
+    firma.payment_terms_default_en = _VORGABE_EN
+    pg_session.commit()
+    html = client.get(f"/invoices/{inv.id}/bearbeiten").text
+    assert _VORGABE_EN not in html
+
+
+def test_bearbeiten_uebernimmt_englische_firmenvorgabe_nicht(client, pg_session):
+    """318-4: der POST mit der englischen Firmenvorgabe ergibt keinen
+    Zahlungshinweis, die Sperre beim Finalisieren bleibt (#206)."""
+    from tests.test_rechnungsauftrag_wirkung import _formular
+    inv, _, firma = _entwurf(pg_session, None)
+    firma.payment_terms_default_en = _VORGABE_EN
+    pg_session.commit()
+    antwort = client.post(
+        f"/invoices/{inv.id}/bearbeiten", data=_formular(inv, payment_terms=_VORGABE_EN),
+    )
+    assert antwort.status_code == 303, antwort.text
+    pg_session.refresh(inv)
+    assert not inv.payment_terms
+    assert client.post(f"/invoices/{inv.id}/finalisieren").status_code == 400
