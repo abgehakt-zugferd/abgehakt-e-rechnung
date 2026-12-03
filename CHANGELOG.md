@@ -7,7 +7,9 @@ Klammern.
 
 ## Nächste Fassung (noch nicht veröffentlicht, Stand seit v1.2.0)
 
-Noch keine Änderungen.
+### Neu
+
+- **USt-IdNr. je Mitgliedstaat prüfen (#314).** Beim Speichern von Kunde und Firma sowie beim Prüfen einer Rechnung wird die Nummer gegen das amtliche Muster des Landes hinter dem Präfix geprüft (EU-27 und XI). Eine unveränderte Bestandsnummer mit altem, falschem Muster sperrt Adressänderungen nicht; bei Reverse Charge und innergemeinschaftlicher Lieferung ist ein Musterverstoß ein Fehler.
 
 ## v1.2.0 (2026-12-01)
 
