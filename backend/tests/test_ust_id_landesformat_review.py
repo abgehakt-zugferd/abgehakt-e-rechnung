@@ -108,3 +108,49 @@ def test_gestellter_ae_k_falsches_verkaeuferformat_ist_warnung(kategorie):
     )
     assert "SELLER_VAT_ID_FORMAT" not in errors
     assert "SELLER_VAT_ID_FORMAT" in warnings
+
+
+# 317-8: Bei Spannenmustern auch die Obergrenze als passend pruefen,
+# sonst bliebe eine Verengung (z. B. BG auf genau 9) gruen.
+_OBERGRENZEN = [
+    "BG" + "1234567890",
+    "CZ" + "1234567890",
+    "LT" + "123456789012",
+    "RO" + "1234567890",
+    "XI" + "123456789012",
+    "XI" + "GD123",
+    "XI" + "HA123",
+]
+
+
+@pytest.mark.parametrize("ust_id", _OBERGRENZEN)
+def test_obergrenze_der_spanne_ohne_befund(ust_id):
+    assert pruefe_ust_id_landesformat(ust_id) is None
+
+
+# 317-7: Unlesbare Zeichen hinter dem Praefix (Altbestand vor 3a7135c) duerfen
+# den Formatbefund nicht verlieren; der Pruefweg ruft die Grobpruefung nicht auf.
+DE_MIT_SONDERZEICHEN = "DE" + "123456789/"
+
+
+@pytest.mark.parametrize(
+    "ust_id", [DE_MIT_SONDERZEICHEN, "IE" + "1+23456A", "DE" + "12345678Ü"],
+)
+def test_unlesbare_eu_nummer_ergibt_formatbefund(ust_id):
+    assert pruefe_ust_id_landesformat(ust_id) is not None
+
+
+def test_leere_eingabe_ohne_formatbefund():
+    assert pruefe_ust_id_landesformat("") is None
+    assert pruefe_ust_id_landesformat(None) is None
+
+
+def test_entwurf_ae_unlesbare_kaeufernummer_ist_fehler():
+    errors, warnings = _befunde("AE", DE_MIT_SONDERZEICHEN, status="draft")
+    assert "BUYER_VAT_ID_FORMAT" in errors
+
+
+def test_gestellter_ae_unlesbare_kaeufernummer_ist_warnung():
+    errors, warnings = _befunde("AE", DE_MIT_SONDERZEICHEN, status="issued")
+    assert "BUYER_VAT_ID_FORMAT" not in errors
+    assert "BUYER_VAT_ID_FORMAT" in warnings
