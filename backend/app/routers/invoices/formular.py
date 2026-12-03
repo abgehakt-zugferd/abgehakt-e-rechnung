@@ -35,12 +35,23 @@ from app.routers.invoices.formular_schreiben import (
 )
 from app.routers.invoices.vorlagen import templates
 from app.services import anzahlungen
+from app.services.auftragszahlung import ist_rechnungsauftrag
 from app.services.belegsprache import darstellung
 from app.services.invoice_number import generate_next_invoice_number
 from app.services.rechnung.fehler import RechnungFehler
 from app.services.leistungszeit import parse_leistungszeit_from_form
 from app.services.rechnung.pruefung import run_validation
 from app.zeit import heute
+
+
+def _firmen_zahlung_vorbelegung(company: Company | None, *, fuer_auftrag: bool):
+    """JS-Vorbelegung der Zahlungsbedingungen; Auftragsentwurf bleibt leer (#206)."""
+    if fuer_auftrag or company is None:
+        return "", ""
+    return (
+        company.payment_terms_default or "",
+        (company.payment_terms_default_en or ""),
+    )
 
 router = APIRouter()
 
@@ -52,12 +63,15 @@ def _neues_formular(request: Request, customers, company, today, delivery_defaul
     # Formular ist dann leer, und niemand weiss, warum.
     # Status bei Fehler: 400 wenn `?ersetzt=` gesetzt war (auch wenn der Beleg
     # nicht ladbar ist), sonst 404 — wie zuvor an `ersetzt is not None`.
+    terms_de, terms_en = _firmen_zahlung_vorbelegung(company, fuer_auftrag=False)
     return templates.TemplateResponse(request, "invoices/form.html", {
         "invoice": None,
         "vorbelegung": zustand.vorbelegung,
         "items_json": zustand.items_json,
         "customers": customers,
         "company": company,
+        "payment_terms_de": terms_de,
+        "payment_terms_en": terms_en,
         "today": today.isoformat(),
         "due_default": (today + timedelta(days=14)).isoformat(),
         "delivery_default": delivery_default,
@@ -167,12 +181,18 @@ def _anzahlung_verknuepfen(db: Session, invoice: Invoice, form) -> None:
 
 def _bearbeiten_antwort(request: Request, db: Session, invoice: Invoice,
                         meldung: str | None, **antwort):
+    company = db.query(Company).filter(Company.id == 1).first()
+    terms_de, terms_en = _firmen_zahlung_vorbelegung(
+        company, fuer_auftrag=ist_rechnungsauftrag(invoice),
+    )
     return templates.TemplateResponse(request, "invoices/form.html", {
         "invoice": invoice,
         "vorbelegung": None,
         "items_json": items_as_json(invoice),
         "customers": waehlbare_kunden(db),
-        "company": db.query(Company).filter(Company.id == 1).first(),
+        "company": company,
+        "payment_terms_de": terms_de,
+        "payment_terms_en": terms_en,
         "today": heute().isoformat(),
         "due_default": invoice.due_date.isoformat() if invoice.due_date else "",
         "delivery_default": heute().isoformat(),

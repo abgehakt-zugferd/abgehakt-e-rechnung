@@ -206,3 +206,53 @@ def test_bearbeiten_seite_belegt_auftragsentwurf_nicht_mit_firmenvorgabe(client,
     inv, _, firma = _entwurf(pg_session, None)
     html = client.get(f"/invoices/{inv.id}/bearbeiten").text
     assert firma.payment_terms_default not in html
+
+
+def test_bearbeiten_behaelt_echten_kundenhinweis(client, pg_session):
+    from tests.test_rechnungsauftrag_wirkung import _formular
+    inv, _, _ = _entwurf(pg_session, HINWEIS)
+    assert inv.payment_terms == HINWEIS
+    antwort = client.post(
+        f"/invoices/{inv.id}/bearbeiten", data=_formular(inv, payment_terms=HINWEIS),
+    )
+    assert antwort.status_code == 303, antwort.text
+    pg_session.refresh(inv)
+    assert inv.payment_terms == HINWEIS
+
+
+def test_bearbeiten_behaelt_kundenhinweis_auch_wenn_wortgleich_firmenvorgabe(
+    client, pg_session,
+):
+    from tests.test_rechnungsauftrag_wirkung import _formular
+    inv, kunde, firma = _entwurf(pg_session, None)
+    vorgabe = firma.payment_terms_default
+    assert vorgabe and vorgabe.strip()
+    kunde.zahlungshinweis = vorgabe
+    pg_session.commit()
+    antwort = client.post(
+        f"/invoices/{inv.id}/bearbeiten", data=_formular(inv, payment_terms=vorgabe),
+    )
+    assert antwort.status_code == 303, antwort.text
+    pg_session.refresh(inv)
+    assert inv.payment_terms == vorgabe
+
+
+def test_bearbeiten_seite_belegt_normale_rechnung_weiter_mit_firmenvorgabe(
+    client, pg_session,
+):
+    from tests.factories import orm_item, orm_invoice
+
+    firma = pg_session.get(Company, 1)
+    assert firma and firma.payment_terms_default
+    inv = orm_invoice(
+        [orm_item(1, "1", "10.00", "19")],
+        status="draft",
+        payment_terms=None,
+        invoice_number="RE-NORM-206",
+    )
+    inv.customer.customer_number = "K-NORM-206"
+    pg_session.add(inv)
+    pg_session.commit()
+    assert not ist_rechnungsauftrag(inv)
+    html = client.get(f"/invoices/{inv.id}/bearbeiten").text
+    assert firma.payment_terms_default in html
