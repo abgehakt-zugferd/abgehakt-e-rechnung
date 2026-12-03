@@ -256,3 +256,23 @@ def test_bearbeiten_seite_belegt_normale_rechnung_weiter_mit_firmenvorgabe(
     assert not ist_rechnungsauftrag(inv)
     html = client.get(f"/invoices/{inv.id}/bearbeiten").text
     assert firma.payment_terms_default in html
+
+
+def test_bearbeiten_behaelt_uebernommenen_hinweis_trotz_spaeterer_kundenaenderung(client, pg_session):
+    """318-1: Ein uebernommener Hinweis, der wortgleich der Firmenvorgabe ist,
+    darf nicht verloren gehen, nur weil der Kunde seinen Hinweis spaeter
+    aendert (vgl. uebernehmen: Stammdatenaenderungen ueberschreiben nicht)."""
+    from tests.test_rechnungsauftrag_wirkung import _formular
+    inv, kunde, firma = _entwurf(pg_session, None)
+    vorgabe = firma.payment_terms_default
+    kunde.zahlungshinweis = vorgabe
+    pg_session.commit()
+    assert client.post(f"/invoices/{inv.id}/zahlungshinweis-uebernehmen").status_code == 303
+    kunde.zahlungshinweis = "Spaeter geaenderter Kundenhinweis."
+    pg_session.commit()
+    antwort = client.post(
+        f"/invoices/{inv.id}/bearbeiten", data=_formular(inv, payment_terms=vorgabe),
+    )
+    assert antwort.status_code == 303, antwort.text
+    pg_session.refresh(inv)
+    assert inv.payment_terms == vorgabe
