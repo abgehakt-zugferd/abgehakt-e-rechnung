@@ -88,6 +88,20 @@ def _pruefe_pflichtangaben(kontext: Pruefkontext) -> list[Issue]:
 
 
 def _pruefe_ust_id(kontext: Pruefkontext) -> list[Issue]:
-    if kontext.company.vat_id:
-        return ust_id_befunde(kontext.company, prefix="SELLER", field="company.vat_id")
-    return []
+    if not kontext.company.vat_id:
+        return []
+    # Formatfehler nur am Entwurf bei AE/K (#314/#317), analog Empfaenger/#173:
+    # gestellte Belege mit Bestandsnummer nicht beim erneuten Pruefen ungueltig
+    # speichern. Pflicht der eigenen USt-IdNr. bei AE/K: § 14a Abs. 1 S. 3 /
+    # Abs. 3 S. 2 UStG (siehe SELLER_VAT_ID_REQUIRED oben).
+    tax_category = kontext.steuerkategorie
+    schwere = (
+        "error"
+        if getattr(kontext.invoice, "status", None) == "draft"
+        and tax_category in ("AE", "K")
+        else "warning"
+    )
+    return ust_id_befunde(
+        kontext.company, prefix="SELLER", field="company.vat_id",
+        format_severity=schwere,
+    )
