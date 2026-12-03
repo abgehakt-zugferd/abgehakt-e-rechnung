@@ -39,7 +39,19 @@ push_refs=${push_refs%x}
 
 # pip-audit-gleichlauf: hook-vorlage
 # Gleichlauf der Auswerter-Kopie mit der Quelle (claude-global-skills).
-# pip-audit-gleichlauf: bootstrap v1
+# Hat die App schon einen Trap, kommt rm -rf "${PIPAUDIT_TMP:-}" in ihren Trap.
+# EXIT-Trap vor dem Marker — ausserhalb des Blocks, den --alle vergleicht.
+# Fail-closed Trap-Lint (R1–R4): genau eine raeumende Form zaehlt,
+# trap '<body>' EXIT|0 mit rm -rf [--] "${PIPAUDIT_TMP:-}"|"$PIPAUDIT_TMP"
+# (Body oder Funktion vor dem Marker). Jedes weitere trap ausserhalb von
+# Kommentaren (auch per `;`, auch nacktes trap EXIT / trap - EXIT / trap -- /
+# SIGEXIT) → NICHT GEMESSEN; Ausnahme nur Signale ohne EXIT/0. Trap in
+# Fortsetzungszeile, if/while/Funktion/Subshell → nicht beurteilbar.
+# App-Beispiel mit eigenem Aufraeumen:
+#   trap 'rm -f "$REFS"; rm -rf "${PIPAUDIT_TMP:-}"' EXIT
+trap 'rm -rf "${PIPAUDIT_TMP:-}"' EXIT
+# pip-audit-gleichlauf: bootstrap v2
+PIPAUDIT_TMP=""
 PIPAUDIT_PRUEFER=""
 Q="${PIPAUDIT_QUELLE:-$HOME/Documents/claude/claude-global-skills}"
 # Checkout nur, wenn $Q selbst die Repo-Wurzel ist (nicht Unterordner).
@@ -57,12 +69,12 @@ if [ -n "$Q_ABS" ] && [ -n "$TOP_ABS" ] && [ "$Q_ABS" = "$TOP_ABS" ]; then
     # TMPDIR explizit: nacktes `mktemp -d` ignoriert TMPDIR auf macOS
     # (BSD) und landet in der Session-Tempdir — ohne Schreibrechte dort
     # (Sandbox) stirbt der Hook. Mit Vorlage gilt es auf BSD UND GNU.
-    tmp="$(mktemp -d "${TMPDIR:-/tmp}/pipaudit.XXXXXX")"
-    trap 'rm -rf "$tmp"' EXIT
+    # Kein trap im Block — der App-Trap vor dem Marker raeumt auch bei exit 1.
+    PIPAUDIT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/pipaudit.XXXXXX")"
     # Kein pipefail (/bin/sh): archive und tar getrennt, dann Datei pruefen.
-    PIPAUDIT_PRUEFER="$tmp/pip-audit-auswerter/gleichlauf.py"
-    git -C "$Q" archive -o "$tmp/q.tar" refs/remotes/origin/main pip-audit-auswerter \
-        && tar -xf "$tmp/q.tar" -C "$tmp" \
+    PIPAUDIT_PRUEFER="$PIPAUDIT_TMP/pip-audit-auswerter/gleichlauf.py"
+    git -C "$Q" archive -o "$PIPAUDIT_TMP/q.tar" refs/remotes/origin/main pip-audit-auswerter \
+        && tar -xf "$PIPAUDIT_TMP/q.tar" -C "$PIPAUDIT_TMP" \
         && [ -f "$PIPAUDIT_PRUEFER" ] || {
         echo "ROT: Gleichlauf NICHT GEMESSEN: kein pip-audit-auswerter auf origin/main unter $Q" >&2
         exit 1
@@ -78,7 +90,7 @@ fi
 # Geprueft wird der Push-Commit, nie der Arbeitsbaum. Form wie README
 # (Hooks, die stdin schon selbst lesen). Das `|| [ -n … ]` ist hier redundant:
 # das heredoc endet immer mit Newline (wie Fall K in test_pre_push_stand.sh).
-if [ -n "$PIPAUDIT_PRUEFER" ]; then
+if [ -n "${PIPAUDIT_PRUEFER:-}" ]; then
     repo="$(git rev-parse --show-toplevel)"
     while read -r local_ref local_sha remote_ref remote_sha || [ -n "${local_sha:-}" ]; do
         [ -n "$local_sha" ] || continue

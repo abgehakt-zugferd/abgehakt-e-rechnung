@@ -7,7 +7,9 @@ Klammern.
 
 ## Nächste Fassung (noch nicht veröffentlicht, Stand seit v1.2.0)
 
-Noch keine Änderungen.
+### Geändert
+
+- **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
 
 ## v1.2.0 (2026-12-01)
 

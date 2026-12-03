@@ -1,7 +1,8 @@
 #!/bin/sh
-# Prueft den Bootstrap-Block v1 in pre-push: $Q muss Repo-Wurzel sein
+# Prueft den Bootstrap-Block v2 in pre-push: $Q muss Repo-Wurzel sein
 # (cd/pwd -P), PIPAUDIT_PRUEFER aus der Umgebung wird nie benutzt.
 # Attrappen-Quelle und Spur wie test_gleichlauf_tor.sh (pre_push_testhilfe.sh).
+# Temp-Ordner (PIPAUDIT_TMP) raeumt der Trap vor dem Block, auch bei Exit 1.
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
@@ -59,6 +60,12 @@ fall() {
         sed 's/^/      /' "$aus" | tail -30 >&2
         fehl=1
     fi
+}
+
+# Kein pipaudit.* unter $1 (eigenes TMPDIR des Falls).
+kein_pipaudit_rest() {
+    rest=$(find "$1" -maxdepth 1 -name 'pipaudit.*' 2>/dev/null | wc -l | tr -d ' ')
+    [ "$rest" -eq 0 ]
 }
 
 repo=$(gleichlauf_repo_anlegen)
@@ -122,6 +129,69 @@ if [ "$ok" -eq 1 ]; then
     echo "gruen D_symlink_wurzel_misst"
 else
     echo "ROT  D_symlink_wurzel_misst: rc=$rc argv=$(cat "$werkstatt/argv.txt" 2>/dev/null)" >&2
+    sed 's/^/      /' "$aus" | tail -30 >&2
+    fehl=1
+fi
+
+# E) Quelle ohne gleichlauf.py: Exit 1, Temp-Ordner trotz Abbruch geraeumt.
+saat_ohne=$(quelle_anlegen "$werkstatt/quelle-ohne")
+mkdir -p "$saat_ohne/pip-audit-auswerter"
+printf 'ohne-pruefer\n' > "$saat_ohne/pip-audit-auswerter/README"
+git -C "$saat_ohne" add pip-audit-auswerter/README
+git -C "$saat_ohne" commit -qm "ohne gleichlauf.py"
+git -C "$saat_ohne" push -q -f origin main
+q_ohne=$(q_klonieren "$werkstatt/quelle-ohne/origin.git" "$werkstatt/q-ohne")
+tmpdir_e=$(mktemp -d "$werkstatt/tmpdir-e.XXXXXX")
+zahl=$((zahl + 1))
+git -C "$repo" config --local --unset-all pipaudit.gleichlauf 2>/dev/null || true
+sha=$(git -C "$repo" rev-parse HEAD)
+refzeilen=$(printf 'refs/heads/main %s refs/heads/main %s\n' "$sha" "$leer")
+rm -f "$werkstatt/spur.datenwache" "$werkstatt/spur.stand" \
+    "$werkstatt/argv.txt" "$werkstatt/arbeitsbaum-lief.txt"
+aus="$werkstatt/E_ohne_pruefer.aus"
+( cd "$repo" && printf '%s\n' "$refzeilen" \
+    | env "TMPDIR=$tmpdir_e" "PIPAUDIT_QUELLE=$q_ohne" \
+        bash .githooks/pre-push origin unused-url ) >"$aus" 2>&1
+rc=$?
+ok=1
+[ "$rc" -ne 0 ] || ok=0
+grep -qF -- "kein pip-audit-auswerter auf origin/main" "$aus" || ok=0
+kein_pipaudit_rest "$tmpdir_e" || ok=0
+if [ "$ok" -eq 1 ]; then
+    echo "gruen E_ohne_pruefer_raeumt_tmp"
+else
+    echo "ROT  E_ohne_pruefer_raeumt_tmp: rc=$rc rest=$(find "$tmpdir_e" -maxdepth 1 -name 'pipaudit.*' 2>/dev/null)" >&2
+    sed 's/^/      /' "$aus" | tail -30 >&2
+    fehl=1
+fi
+
+# F) Gelungener Lauf wie D: gemessen und kein pipaudit.* uebrig.
+tmpdir_f=$(mktemp -d "$werkstatt/tmpdir-f.XXXXXX")
+zahl=$((zahl + 1))
+git -C "$repo" config --local --unset-all pipaudit.gleichlauf 2>/dev/null || true
+sha=$(git -C "$repo" rev-parse HEAD)
+refzeilen=$(printf 'refs/heads/main %s refs/heads/main %s\n' "$sha" "$leer")
+rm -f "$werkstatt/spur.datenwache" "$werkstatt/spur.stand" \
+    "$werkstatt/argv.txt" "$werkstatt/arbeitsbaum-lief.txt"
+aus="$werkstatt/F_erfolg_raeumt_tmp.aus"
+( cd "$repo" && printf '%s\n' "$refzeilen" \
+    | env "TMPDIR=$tmpdir_f" "PIPAUDIT_QUELLE=$q_link" \
+        bash .githooks/pre-push origin unused-url ) >"$aus" 2>&1
+rc=$?
+ok=1
+[ "$rc" -eq 0 ] || ok=0
+[ -f "$werkstatt/argv.txt" ] || ok=0
+[ ! -e "$werkstatt/arbeitsbaum-lief.txt" ] || ok=0
+if [ -f "$werkstatt/argv.txt" ]; then
+    [ "$(wc -l < "$werkstatt/argv.txt" | tr -d ' ')" -eq 1 ] || ok=0
+    argv_felder_ok "$(sed -n '1p' "$werkstatt/argv.txt")" "$sha" \
+        "$repo_phys" "$q_wurzel" || ok=0
+fi
+kein_pipaudit_rest "$tmpdir_f" || ok=0
+if [ "$ok" -eq 1 ]; then
+    echo "gruen F_erfolg_raeumt_tmp"
+else
+    echo "ROT  F_erfolg_raeumt_tmp: rc=$rc rest=$(find "$tmpdir_f" -maxdepth 1 -name 'pipaudit.*' 2>/dev/null)" >&2
     sed 's/^/      /' "$aus" | tail -30 >&2
     fehl=1
 fi
