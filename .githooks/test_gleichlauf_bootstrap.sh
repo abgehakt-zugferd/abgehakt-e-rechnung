@@ -1,8 +1,11 @@
 #!/bin/sh
-# Prueft den Bootstrap-Block v2 in pre-push: $Q muss Repo-Wurzel sein
-# (cd/pwd -P), PIPAUDIT_PRUEFER aus der Umgebung wird nie benutzt.
+# Prueft das Verhalten des Bootstrap-Blocks in pre-push: $Q muss Repo-Wurzel
+# sein (cd/pwd -P), PIPAUDIT_PRUEFER aus der Umgebung wird nie benutzt.
 # Attrappen-Quelle und Spur wie test_gleichlauf_tor.sh (pre_push_testhilfe.sh).
-# Temp-Ordner (PIPAUDIT_TMP) raeumt der Trap vor dem Block, auch bei Exit 1.
+# E/F zeigen nur, dass IRGENDEIN Trap den Temp-Ordner (PIPAUDIT_TMP) raeumt,
+# auch bei Exit 1 — auch der v1-Hook mit Trap im Block besteht sie. Die
+# v2-Form (Block 1:1, Trap vor dem Marker) misst gleichlauf.py --alle in der
+# Quelle, sobald kopien.txt fuer abgehakt die Spalte 5 traegt.
 
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
