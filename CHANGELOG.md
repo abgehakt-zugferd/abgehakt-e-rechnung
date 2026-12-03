@@ -7,7 +7,9 @@ Klammern.
 
 ## Nächste Fassung (noch nicht veröffentlicht, Stand seit v1.2.0)
 
-Noch keine Änderungen.
+### Neu
+
+- **Reverse Charge (AE): Warnung, wenn die USt-IdNr. des Kunden zu einem anderen Land gehört als seine Anschrift (#314).** Sitzt der Kunde im Ausland und trägt die USt-IdNr. ein anderes Länderpräfix (zum Beispiel deutsche Nummer bei luxemburgischer Anschrift), erscheint eine Warnung im Prüfprotokoll. Bei deutscher USt-IdNr. nennt der Text die beiden möglichen Wege (deutsche Umsatzsteuer bzw. inländischer Reverse Charge nach § 13b Abs. 2 UStG). Finalisieren bleibt möglich; der Spiegelfall Inland mit fremder USt-IdNr. bleibt der bekannte Fehler.
 
 ## v1.2.0 (2026-12-01)
 

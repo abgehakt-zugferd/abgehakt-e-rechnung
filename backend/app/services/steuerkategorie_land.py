@@ -15,6 +15,14 @@ der Widerspruch laesst sich nach dem Stellen nur per Storno heilen.
 """
 from app.services.ust_id_pruefung import normalisiere_ust_id
 
+# Land → zulaessige USt-IdNr.-Praefixe fuer die AE-Warnung (#314).
+# Getrennt von _VIES_LAENDER: andere Richtung (Land → Praefixe, nicht
+# Praefix → VIES-Code), und GB→XI darf die VIES-Abfrage nicht umbiegen.
+_UST_ID_PRAEFIXE_FUER_LAND = {
+    "GR": frozenset({"EL", "GR"}),
+    "GB": frozenset({"GB", "XI"}),
+}
+
 EU_MITGLIEDSTAATEN = frozenset({
     "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR",
     "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL",
@@ -79,3 +87,40 @@ def ae_inland_mit_fremder_ust_id(
     if kanonisch and kanonisch[:2] != "DE":
         return AE_INLAND_FREMDE_UST_ID
     return None
+
+
+AE_AUSLAND_DE_UST_ID = (
+    "Reverse Charge (AE) an einen Kunden im Ausland mit deutscher USt-IdNr.: "
+    "Geht die Leistung an eine deutsche Betriebsstätte, fällt in der Regel "
+    "deutsche Umsatzsteuer an (Kategorie S). AE passt dann nur bei "
+    "inländischem Reverse Charge nach § 13b Abs. 2 UStG. Bitte Land, "
+    "USt-IdNr. und Steuerkategorie prüfen."
+)
+AE_AUSLAND_FREMDES_PRAEFIX = (
+    "Reverse Charge (AE): Die USt-IdNr. des Kunden stammt aus einem anderen "
+    "Land als seine Anschrift. Bitte Land und USt-IdNr. beim Kunden prüfen."
+)
+
+
+def ae_ausland_mit_fremdem_ust_id_praefix(
+    kategorie: str | None, kundenland: str | None, ust_id: str | None,
+) -> str | None:
+    """Warntext, wenn Kategorie AE, Kundenland nicht DE und die USt-IdNr. ein
+    Laenderpraefix traegt, das nicht zum Land passt (#314); sonst None.
+
+    Kein Fehler: AE mit deutscher USt-IdNr. kann inlaendischer Reverse Charge
+    nach § 13b Abs. 2 UStG sein (z. B. deutsche Betriebsstaette eines
+    auslaendischen Unternehmens). Land DE mit fremdem Praefix bleibt der
+    Fehler in ae_inland_mit_fremder_ust_id (#275)."""
+    land = (kundenland or "").strip().upper()
+    if kategorie != "AE" or not land or land == "DE":
+        return None
+    kanonisch = normalisiere_ust_id(ust_id)
+    if not kanonisch:
+        return None
+    erlaubt = _UST_ID_PRAEFIXE_FUER_LAND.get(land, frozenset({land}))
+    if kanonisch[:2] in erlaubt:
+        return None
+    if kanonisch[:2] == "DE":
+        return AE_AUSLAND_DE_UST_ID
+    return AE_AUSLAND_FREMDES_PRAEFIX
