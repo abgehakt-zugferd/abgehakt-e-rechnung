@@ -12,6 +12,7 @@ from app.models.company import Company
 from app.services.customer_number import next_customer_number
 from app.services import empfaenger
 from app.services import kundenformular as kform
+from app.services.ust_id_muster import pruefe_ust_id_landesformat
 from app.services.ust_id_pruefung import (
     normalisiere_ust_id,
     pruefe_ust_id_format,
@@ -68,7 +69,12 @@ def _ust_id_verarbeiten(
         ust_zuruecksetzen(customer)
         customer.vat_id = None
         return None, None
+    # Landesformat nur bei Aenderung: sonst blockiert eine alte, falsch
+    # geschriebene Bestandsnummer jede reine Adressaenderung (#314).
     if neu != alt:
+        landes = pruefe_ust_id_landesformat(neu)
+        if landes:
+            return neu, landes
         ust_zuruecksetzen(customer)
     customer.vat_id = neu
     return neu, None
@@ -203,9 +209,12 @@ def edit_customer_form(customer_id: uuid.UUID, request: Request, db: Session = D
     if not customer:
         raise HTTPException(404, "Kunde nicht gefunden")
     company = _get_company(db)
+    hinweis = vies_error.strip() or None
+    if not hinweis and customer.vat_id:
+        hinweis = pruefe_ust_id_landesformat(customer.vat_id)
     return _render_form(
         request, customer, "", {},
-        vies_error.strip() or None,
+        hinweis,
         company_vat_id=company.vat_id if company else None,
     )
 

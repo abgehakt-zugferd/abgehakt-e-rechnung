@@ -10,6 +10,7 @@ from app.routers import settings_mailtext
 from app.routers.settings_zeilen import get_or_create_app_config, get_or_create_company
 from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
 from app.services.invoice_number import pruefe_praefix
+from app.services.ust_id_muster import pruefe_ust_id_landesformat
 from app.services.ust_id_pruefung import (
     normalisiere_ust_id,
     pruefe_ust_id_format,
@@ -154,6 +155,12 @@ def save_company(
         fmt = pruefe_ust_id_format(neu_vat)
         if fmt:
             return settings_page(request, db, saved=False, error=fmt)
+        # Landesformat nur bei Aenderung: Bestandsnummer mit altem Muster
+        # darf Adressaenderungen nicht sperren (#314).
+        if neu_vat != alt_vat:
+            landes = pruefe_ust_id_landesformat(neu_vat)
+            if landes:
+                return settings_page(request, db, saved=False, error=landes)
     company.name = name.strip()
     company.address_line1 = address_line1.strip()
     company.address_line2 = bereinige_adresszeile2(name, address_line2)
