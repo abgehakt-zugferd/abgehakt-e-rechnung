@@ -183,3 +183,26 @@ def test_uebernommener_hinweis_erlaubt_echte_finalisierung(client, pg_session):
     assert inv.due_date is None
     assert HINWEIS in inv.zugferd_xml
     assert client.post(f"/invoices/{inv.id}/zahlungshinweis-uebernehmen").status_code == 400
+
+
+def test_bearbeiten_uebernimmt_vom_browser_vorbelegte_firmenvorgabe_nicht(client, pg_session):
+    """Das Formular-JS fuellt ein leeres Feld mit der Firmenvorgabe. Kommt sie
+    so am Auftragsentwurf an, darf daraus keine Zahlungsfrist werden (#206):
+    der Hinweis kommt allein vom Kunden, die Sperre muss bestehen bleiben."""
+    from tests.test_rechnungsauftrag_wirkung import _formular
+    inv, _, firma = _entwurf(pg_session, None)
+    vorgabe = firma.payment_terms_default
+    assert vorgabe and vorgabe.strip()
+    antwort = client.post(
+        f"/invoices/{inv.id}/bearbeiten", data=_formular(inv, payment_terms=vorgabe),
+    )
+    assert antwort.status_code == 303, antwort.text
+    pg_session.refresh(inv)
+    assert not inv.payment_terms
+    assert client.post(f"/invoices/{inv.id}/finalisieren").status_code == 400
+
+
+def test_bearbeiten_seite_belegt_auftragsentwurf_nicht_mit_firmenvorgabe(client, pg_session):
+    inv, _, firma = _entwurf(pg_session, None)
+    html = client.get(f"/invoices/{inv.id}/bearbeiten").text
+    assert firma.payment_terms_default not in html
