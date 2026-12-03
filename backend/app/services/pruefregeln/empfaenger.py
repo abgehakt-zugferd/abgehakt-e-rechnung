@@ -6,9 +6,34 @@ from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 from app.services.pruefregeln.ust_id import ust_id_befunde
 from app.services.steuerkategorie_land import (
+    ae_ausland_mit_fremdem_ust_id_praefix,
     ae_inland_mit_fremder_ust_id,
     kategorie_passt_zum_land,
 )
+
+
+def _ae_land_ust_id_befunde(invoice, tax_category, customer) -> list[Issue]:
+    """AE gegen Kundenland und USt-IdNr. (#275 Fehler, #314 Warnung)."""
+    befunde: list[Issue] = []
+    # AE an DE mit fremder USt-IdNr. (#275): nur am Entwurf, gestellte Belege
+    # werden beim erneuten Pruefen nicht ungueltig (wie die Zuordnung oben).
+    if getattr(invoice, "status", None) == "draft":
+        widerspruch = ae_inland_mit_fremder_ust_id(
+            tax_category, customer.country, customer.vat_id)
+        if widerspruch:
+            befunde.append(Issue(
+                "AE_DOMESTIC_FOREIGN_VAT_ID", "error", widerspruch, "customer.country"))
+    # AE an Auslandskunde, USt-IdNr.-Praefix passt nicht zum Land (#314):
+    # Warnung, kein Fehler — deutsche USt-IdNr. kann § 13b Abs. 2 UStG sein.
+    # Laeuft fuer jeden Status; Warnungen machen den Beleg nicht ungueltig.
+    praefix_hinweis = ae_ausland_mit_fremdem_ust_id_praefix(
+        tax_category, customer.country, customer.vat_id)
+    if praefix_hinweis:
+        befunde.append(Issue(
+            "AE_VAT_ID_COUNTRY_MISMATCH", "warning", praefix_hinweis,
+            "customer.vat_id",
+        ))
+    return befunde
 
 
 def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
@@ -28,15 +53,7 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
             return [Issue(
                 "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
             )]
-    befunde: list[Issue] = []
-    # AE an DE mit fremder USt-IdNr. (#275): nur am Entwurf, gestellte Belege
-    # werden beim erneuten Pruefen nicht ungueltig (wie die Zuordnung oben).
-    if getattr(invoice, "status", None) == "draft":
-        widerspruch = ae_inland_mit_fremder_ust_id(
-            tax_category, customer.country, customer.vat_id)
-        if widerspruch:
-            befunde.append(Issue(
-                "AE_DOMESTIC_FOREIGN_VAT_ID", "error", widerspruch, "customer.country"))
+    befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
     if not customer.name or not customer.name.strip():
         befunde.append(Issue("BUYER_NAME_MISSING", "error", "Name des Kunden fehlt.", "customer.name"))
     if not customer.address_line1 or not customer.zip_code or not customer.city:
