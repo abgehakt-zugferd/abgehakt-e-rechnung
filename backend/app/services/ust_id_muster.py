@@ -2,13 +2,13 @@
 
 Nur der Teil hinter dem Laenderpraefix. EU-27 plus XI (Nordirland);
 andere Praefixe (CH, GB, NO …) werden nicht geprueft. GR wird wie EL
-behandelt (siehe _VIES_LAENDER in ust_id_pruefung).
+behandelt (siehe aufteilen_ust_id in ust_id_pruefung).
 """
 from __future__ import annotations
 
 import re
 
-from app.services.ust_id_pruefung import _VIES_LAENDER, normalisiere_ust_id
+from app.services.ust_id_pruefung import aufteilen_ust_id
 
 # Praefix -> (Muster fuer den Teil hinter dem Praefix, kurze Beschreibung).
 # Muster vollstaendig verankert (re.fullmatch). Eine Tabelle, eine Stelle.
@@ -46,18 +46,19 @@ UST_ID_MUSTER: dict[str, tuple[str, str]] = {
 
 def pruefe_ust_id_landesformat(roh: str | None) -> str | None:
     """Fehlermeldung bei Musterverstoss, sonst None. Nicht-EU: keine Pruefung."""
-    kanonisch = normalisiere_ust_id(roh)
-    if not kanonisch:
+    # Unlesbar → kein Formatbefund; die Grobpruefung (pruefe_ust_id_format) meldet das.
+    teile = aufteilen_ust_id(roh) if roh is not None else None
+    if teile is None:
         return None
-    prefix = kanonisch[:2]
-    nummer = kanonisch[2:]
-    land = _VIES_LAENDER.get(prefix, prefix)
+    land, nummer = teile
     eintrag = UST_ID_MUSTER.get(land)
     if eintrag is None:
         return None
     muster, beschreibung = eintrag
     if re.fullmatch(muster, nummer):
         return None
+    # land ist der VIES-Code (GR→EL); die Meldung zeigt bewusst denselben Code.
+    kanonisch = f"{land}{nummer}"
     return (
         f"USt-IdNr. {kanonisch} entspricht nicht dem Format für {land} "
         f"(erwartet: {beschreibung})."

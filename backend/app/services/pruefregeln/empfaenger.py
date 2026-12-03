@@ -64,9 +64,16 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
             "TAX_CATEGORY_COUNTRY_MISMATCH", "warning", hinweis, "tax_category"
         ))
     if customer.vat_id:
-        # AE/K: USt-IdNr. ist Pflichtangabe (§ 14a UStG) und geht in die ZM —
-        # Musterverstoss ist dort ein Fehler, sonst nur Warnung (#314).
-        schwere = "error" if tax_category in ("AE", "K") else "warning"
+        # Formatfehler nur am Entwurf bei AE/K (#314/#317): wie #173/#275 oben
+        # laeuft /pruefen fuer jeden Status; eine Bestandsnummer, die Speichern
+        # durchlaesst, darf gestellte Belege nicht ungueltig speichern.
+        # AE/K: Pflichtangabe (§ 14a UStG) und ZM — sonst immer nur Warnung.
+        schwere = (
+            "error"
+            if getattr(invoice, "status", None) == "draft"
+            and tax_category in ("AE", "K")
+            else "warning"
+        )
         befunde.extend(ust_id_befunde(
             customer, prefix="BUYER", field="customer.vat_id",
             format_severity=schwere,
