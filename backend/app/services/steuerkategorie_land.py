@@ -13,7 +13,15 @@ Eine Ausnahme ist hart (#275): AE an einen Kunden mit Land DE und einer
 USt-IdNr. eines anderen Landes. Die Empfaengeranschrift ist Pflichtangabe und
 der Widerspruch laesst sich nach dem Stellen nur per Storno heilen.
 """
-from app.services.ust_id_pruefung import VIES_LAENDER, normalisiere_ust_id
+from app.services.ust_id_pruefung import normalisiere_ust_id
+
+# Land → zulaessige USt-IdNr.-Praefixe fuer die AE-Warnung (#314).
+# Getrennt von _VIES_LAENDER: andere Richtung (Land → Praefixe, nicht
+# Praefix → VIES-Code), und GB→XI darf die VIES-Abfrage nicht umbiegen.
+_UST_ID_PRAEFIXE_FUER_LAND = {
+    "GR": frozenset({"EL", "GR"}),
+    "GB": frozenset({"GB", "XI"}),
+}
 
 EU_MITGLIEDSTAATEN = frozenset({
     "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR",
@@ -110,7 +118,8 @@ def ae_ausland_mit_fremdem_ust_id_praefix(
     kanonisch = normalisiere_ust_id(ust_id)
     if not kanonisch:
         return None
-    if kanonisch[:2] == VIES_LAENDER.get(land, land):
+    erlaubt = _UST_ID_PRAEFIXE_FUER_LAND.get(land, frozenset({land}))
+    if kanonisch[:2] in erlaubt:
         return None
     if kanonisch[:2] == "DE":
         return AE_AUSLAND_DE_UST_ID

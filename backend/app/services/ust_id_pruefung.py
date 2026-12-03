@@ -15,10 +15,8 @@ import httpx
 VIES_ENDPOINT = "https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number"
 TIMEOUT = httpx.Timeout(12.0, connect=5.0, read=12.0)
 
-# ISO-Land → USt-IdNr.-Praefix (VIES). Griechenland: VIES erwartet EL,
-# Schreibweise oft GR. Vereinigtes Königreich: Nordirland-Praefix XI (#314).
-VIES_LAENDER = {"GR": "EL", "GB": "XI"}
-_VIES_LAENDER = VIES_LAENDER
+# Griechenland: VIES erwartet EL, Schreibweise oft GR.
+_VIES_LAENDER = {"GR": "EL"}
 
 # VIES liefert fuer manche Laender Platzhalter statt eines Firmennamens.
 _VIES_NAME_PLATZHALTER = frozenset({"---", "–", "-", "...", "n/a", "na", "none"})
