@@ -12,6 +12,10 @@ Klammern.
 - **Reverse Charge (AE): Warnung, wenn die USt-IdNr. des Kunden zu einem anderen Land gehört als seine Anschrift (#314).** Sitzt der Kunde im Ausland und trägt die USt-IdNr. ein anderes Länderpräfix (zum Beispiel deutsche Nummer bei luxemburgischer Anschrift), erscheint eine Warnung im Prüfprotokoll. Bei deutscher USt-IdNr. nennt der Text die beiden möglichen Wege (deutsche Umsatzsteuer bzw. inländischer Reverse Charge nach § 13b Abs. 2 UStG). Finalisieren bleibt möglich; der Spiegelfall Inland mit fremder USt-IdNr. bleibt der bekannte Fehler.
 - **USt-IdNr. je Mitgliedstaat prüfen (#314).** Beim Speichern von Kunde und Firma sowie beim Prüfen einer Rechnung wird die Nummer gegen das amtliche Muster des Landes hinter dem Präfix geprüft (EU-27 und XI). Eine unveränderte Bestandsnummer mit altem, falschem Muster sperrt Adressänderungen nicht; bei Reverse Charge und innergemeinschaftlicher Lieferung ist ein Musterverstoß am Entwurf ein Fehler (das gilt auch für die eigene USt-IdNr.), an bereits gestellten Rechnungen nur eine Warnung.
 
+### Geändert
+
+- **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
+
 ## v1.2.0 (2026-12-01)
 
 ### Neu
