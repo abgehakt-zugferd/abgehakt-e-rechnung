@@ -150,6 +150,7 @@ def sprache_und_zahlung_uebernehmen(invoice: Invoice, form, company: Company) ->
             # Firmenvorgabe aus dem Formular ist keine Kundenvorgabe (#206).
             invoice.payment_terms = zahlungshinweis_aus_formular(
                 form.get("payment_terms"), company, _kundenhinweis(invoice),
+                bisher=invoice.payment_terms,
             )
             return
         invoice.payment_terms = zahlungsbedingungen(
