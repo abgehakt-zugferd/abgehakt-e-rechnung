@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.ust_id_pruefung import aufteilen_ust_id
+from app.services.ust_id_pruefung import aufteilen_ust_id, pruefe_ust_id_format
 
 # Praefix -> (Muster fuer den Teil hinter dem Praefix, kurze Beschreibung).
 # Muster vollstaendig verankert (re.fullmatch). Eine Tabelle, eine Stelle.
@@ -45,11 +45,16 @@ UST_ID_MUSTER: dict[str, tuple[str, str]] = {
 
 
 def pruefe_ust_id_landesformat(roh: str | None) -> str | None:
-    """Fehlermeldung bei Musterverstoss, sonst None. Nicht-EU: keine Pruefung."""
-    # Unlesbar → kein Formatbefund; die Grobpruefung (pruefe_ust_id_format) meldet das.
+    """Fehlermeldung bei Musterverstoss, sonst None.
+
+    Unlesbare Nummern (Zeichen ausser A-Z/0-9) melden die Grobpruefung, auch
+    bei Nicht-EU-Praefixen. Lesbare Nicht-EU-Nummern werden nicht geprueft.
+    """
     teile = aufteilen_ust_id(roh) if roh is not None else None
     if teile is None:
-        return None
+        # Der Pruefweg ruft pruefe_ust_id_format sonst nirgends auf; Altbestand
+        # aus der Zeit vor der Grobpruefung beim Speichern faellt nur hier auf.
+        return pruefe_ust_id_format(roh)
     land, nummer = teile
     eintrag = UST_ID_MUSTER.get(land)
     if eintrag is None:
