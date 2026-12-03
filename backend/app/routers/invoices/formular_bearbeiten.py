@@ -26,7 +26,10 @@ from app.routers.invoices.formular_schreiben import (
     zahlungsfrist_pruefen,
 )
 from app.services import belegsperre, kundenvorgaben
-from app.services.auftragszahlung import ist_rechnungsauftrag
+from app.services.auftragszahlung import (
+    ist_rechnungsauftrag,
+    zahlungshinweis_aus_formular,
+)
 from app.services.belegart import InvoiceTypeNotSelectable, manuelle_belegart
 from app.services.belegsprache import darstellung
 from app.services.belegsprache.zahlungshinweis import zahlungstext_beim_speichern
@@ -144,7 +147,11 @@ def sprache_und_zahlung_uebernehmen(invoice: Invoice, form, company: Company) ->
             form, fehlt=invoice.document_language or "de",
         )
         if ist_rechnungsauftrag(invoice):
-            invoice.payment_terms = (form.get("payment_terms") or "").strip() or None
+            # Firmenvorgabe aus dem Formular ist keine Kundenvorgabe (#206).
+            invoice.payment_terms = zahlungshinweis_aus_formular(
+                form.get("payment_terms"), company, _kundenhinweis(invoice),
+                bisher=invoice.payment_terms,
+            )
             return
         invoice.payment_terms = zahlungsbedingungen(
             form, company, invoice.document_language,

@@ -34,6 +34,31 @@ def ist_rechnungsauftrag_sql(model=None):
     )
 
 
+def zahlungshinweis_aus_formular(
+    text: str | None, company, kundenhinweis: str | None,
+    bisher: str | None = None,
+) -> str | None:
+    """Formularwert für Rechnungsauftrag: Firmenvorgabe gilt nicht als Hinweis.
+
+    Das Bearbeiten-Formular kann ein leeres Feld mit der Firmenfrist füllen;
+    der Browser ist nicht vertrauenswürdig (#206). Ausnahmen: der Text ist
+    zugleich der Zahlungshinweis des Kunden (dann ist es dessen Vorgabe),
+    oder er steht schon am Beleg (`bisher`) — ein bereits übernommener
+    Hinweis bleibt, auch wenn der Kunde seinen Hinweis später ändert (318-1,
+    wie bei `uebernehmen`).
+    """
+    hinweis = (text or "").strip() or None
+    if not hinweis:
+        return None
+    # Lazy: zahlungshinweis importiert dieses Modul auf Modulniveau.
+    from app.services.belegsprache.zahlungshinweis import ist_firmen_zahlung_vorgabe
+    # ist_firmen_zahlung_vorgabe ist auch für leeren Text True — hier schon gefiltert.
+    if ist_firmen_zahlung_vorgabe(hinweis, company):
+        if hinweis not in ((kundenhinweis or "").strip(), (bisher or "").strip()):
+            return None
+    return hinweis
+
+
 def hinweis_fehlt(invoice) -> bool:
     return (
         invoice.status == "draft" and ist_rechnungsauftrag(invoice)
