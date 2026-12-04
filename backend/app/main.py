@@ -318,9 +318,12 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     )
     unversendet = nicht_versendet_anzahl(db)
 
+    # Ohne Entwuerfe: Nach einem Auftragslauf verdraengen sie sonst die
+    # gestellten Rechnungen. Die Vorlage verweist auf die ausgeblendeten.
     recent_invoices = (
         db.query(Invoice)
         .join(Customer)
+        .filter(Invoice.status != "draft")
         .order_by(Invoice.issue_date.desc())
         .limit(10)
         .all()

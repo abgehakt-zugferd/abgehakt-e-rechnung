@@ -15,6 +15,7 @@ Klammern.
 ### Geändert
 
 - **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
+- **Dashboard: „Letzte Rechnungen“ ohne Entwürfe.** Nach einem Auftragslauf verdrängten frische Entwürfe die gestellten Rechnungen aus der Liste. Entwürfe stehen dort nicht mehr; darunter steht ihre Zahl mit einem Verweis auf die Rechnungsliste mit Filter Entwurf.
 
 ### Behoben
 
