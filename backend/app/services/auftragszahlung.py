@@ -3,6 +3,7 @@
 from sqlalchemy import and_
 
 from app.services.belegart import invoice_type_ungesetzt
+from app.services.belegsprache.zahlungsvorgabe import ist_firmen_zahlung_vorgabe
 from app.services.rechnung.fehler import RechnungFehler
 
 
@@ -50,8 +51,6 @@ def zahlungshinweis_aus_formular(
     hinweis = (text or "").strip() or None
     if not hinweis:
         return None
-    # Lazy: zahlungshinweis importiert dieses Modul auf Modulniveau.
-    from app.services.belegsprache.zahlungshinweis import ist_firmen_zahlung_vorgabe
     # ist_firmen_zahlung_vorgabe ist auch für leeren Text True — hier schon gefiltert.
     if ist_firmen_zahlung_vorgabe(hinweis, company):
         if hinweis not in ((kundenhinweis or "").strip(), (bisher or "").strip()):

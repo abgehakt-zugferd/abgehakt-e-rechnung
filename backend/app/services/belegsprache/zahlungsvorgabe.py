@@ -48,3 +48,16 @@ def zahlungstext_in_belegsprache(eingabe: str | None, company, sprache: str,
     if text and not ist_vorgabe_der_anderen_sprache(text, company, sprache):
         return text
     return _kundenhinweis_oder_vorgabe(company, sprache, kunden_hinweis)
+
+
+def ist_firmen_zahlung_vorgabe(text: str | None, company) -> bool:
+    """True, wenn der gespeicherte Text die Firmenvorgabe (de/en) ist oder fehlt."""
+    gespeichert = (text or "").strip()
+    if not gespeichert:
+        return True
+    vorgaben = set()
+    for attr in ("payment_terms_default", "payment_terms_default_en"):
+        wert = getattr(company, attr, None)
+        if wert and str(wert).strip():
+            vorgaben.add(str(wert).strip())
+    return gespeichert in vorgaben

@@ -65,6 +65,9 @@ def test_lu_kunde_mit_belgischer_ust_id_warnt_ohne_13b_hinweis(pg_session):
     ("LU", "LU12345678"),
     ("GR", "EL123456789"),
     ("GB", "XI123456789"),
+    # 316-1: Monaco fuehrt franzoesische, die Isle of Man britische Nummern.
+    ("MC", "FR12345678901"),
+    ("IM", "GB123456789"),
     ("lu", " lu 1234 5678 "),
 ])
 def test_passendes_praefix_warnt_nicht(pg_session, land, ust_id):

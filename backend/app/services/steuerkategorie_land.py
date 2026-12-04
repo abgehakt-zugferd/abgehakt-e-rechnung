@@ -21,6 +21,10 @@ from app.services.ust_id_pruefung import normalisiere_ust_id
 _UST_ID_PRAEFIXE_FUER_LAND = {
     "GR": frozenset({"EL", "GR"}),
     "GB": frozenset({"GB", "XI"}),
+    # Monaco fuehrt franzoesische USt-IdNr. (Praefix FR).
+    "MC": frozenset({"MC", "FR"}),
+    # Isle of Man fuehrt britische USt-IdNr. (Praefix GB).
+    "IM": frozenset({"IM", "GB"}),
 }
 
 EU_MITGLIEDSTAATEN = frozenset({
