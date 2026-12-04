@@ -115,6 +115,20 @@ def test_bearbeiten_zeigt_landesformat_nicht_als_fehler(client, pg_session):
     assert f"✗ {meldung}" not in r.text
 
 
+def test_bearbeiten_zeigt_unlesbare_bestandsnummer_als_fehler(client, pg_session):
+    """319-1: Eine grob unlesbare Altnummer sperrt das Speichern, also bleibt
+    die Meldung im roten Fehlerfeld und wird kein gelber Hinweis."""
+    from app.services.ust_id_pruefung import pruefe_ust_id_format
+    unlesbar = "DE" + "123456789/"
+    grob = pruefe_ust_id_format(unlesbar)
+    assert grob
+    kunde = _kunde(pg_session, unlesbar)
+    r = client.get(f"/customers/{kunde.id}/bearbeiten")
+    assert r.status_code == 200
+    assert f"✗ {grob}" in r.text
+    assert "Hinweis: " not in r.text
+
+
 def test_passende_nummer_wird_gespeichert(client, pg_session):
     kunde = _kunde(pg_session, None)
     r = client.post(
