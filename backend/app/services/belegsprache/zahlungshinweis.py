@@ -14,24 +14,12 @@ from app.services.belegsprache import resolve_belegsprache
 from app.services.belegsprache.modell import Belegdarstellung
 from app.services.belegsprache.zahlungsvorgabe import (
     ZahlungsvorgabeFehlt,
+    ist_firmen_zahlung_vorgabe,
     ist_vorgabe_der_anderen_sprache,
     zahlungstext_in_belegsprache,
 )
 from app.services.rechnung.fehler import RechnungFehler
 from app.zeit import heute
-
-
-def ist_firmen_zahlung_vorgabe(text: str | None, company) -> bool:
-    """True, wenn der gespeicherte Text die Firmenvorgabe (de/en) ist oder fehlt."""
-    gespeichert = (text or "").strip()
-    if not gespeichert:
-        return True
-    vorgaben = set()
-    for attr in ("payment_terms_default", "payment_terms_default_en"):
-        wert = getattr(company, attr, None)
-        if wert and str(wert).strip():
-            vorgaben.add(str(wert).strip())
-    return gespeichert in vorgaben
 
 
 def zahlungstext_beim_speichern(

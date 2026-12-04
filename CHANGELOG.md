@@ -15,10 +15,12 @@ Klammern.
 ### Geändert
 
 - **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
+- **Reverse Charge (AE): Monaco und Isle of Man akzeptieren FR- bzw. GB-Präfixe (#316).** Bei Kunden mit Land MC bzw. IM warnen französische bzw. britische USt-IdNr. nicht mehr als fremdes Präfix.
 
 ### Behoben
 
 - **Rechnungsauftrag: Bearbeiten trägt keine Zahlungsfrist der Firma mehr ein (#206).** Das Bearbeiten-Formular füllte bei einem Auftragsentwurf ohne Zahlungshinweis des Kunden das leere Feld Zahlungsbedingungen mit der Firmenvorgabe; nach dem Speichern stand sie im Beleg, und die Sperre „Zahlungshinweis fehlt“ griff nicht mehr. Das Feld bleibt jetzt leer, und auch eine so übermittelte Firmenvorgabe wird nicht übernommen. Bereits gestellte Rechnungen bleiben unverändert; wer einen offenen Auftragsentwurf schon einmal gespeichert hat, sollte dessen Zahlungsbedingungen prüfen.
+- **Kundenmaske: Landesformat der Bestands-USt-IdNr. nur als Hinweis (#317).** Beim Bearbeiten steht ein unverändertes Landesformat-Problem nicht mehr im roten Fehlerfeld, sondern als gelber Hinweis; grobe Formatfehler und VIES-Meldungen bleiben rot.
 
 ## v1.2.0 (2026-12-01)
 

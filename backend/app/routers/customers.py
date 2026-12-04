@@ -33,13 +33,14 @@ registriere_laender_globals(templates)
 
 
 def _render_form(request: Request, customer, suggested_number: str, values: dict, error: str | None,
-                 company_vat_id: str | None = None):
+                 company_vat_id: str | None = None, hinweis: str | None = None):
     return templates.TemplateResponse(request, "customers/form.html", {
         "customer": customer,
         "suggested_number": suggested_number,
         "values": values,
         "error": error,
         "company_vat_id": company_vat_id,
+        "hinweis": hinweis,
     })
 
 
@@ -209,13 +210,20 @@ def edit_customer_form(customer_id: uuid.UUID, request: Request, db: Session = D
     if not customer:
         raise HTTPException(404, "Kunde nicht gefunden")
     company = _get_company(db)
-    hinweis = vies_error.strip() or None
-    if not hinweis and customer.vat_id:
-        hinweis = pruefe_ust_id_landesformat(customer.vat_id)
+    error = vies_error.strip() or None
+    hinweis = None
+    # Speichern sperrt grobe Formatfehler, unverändertes Landesformat nur Hinweis (#317).
+    if not error and customer.vat_id:
+        grob = pruefe_ust_id_format(customer.vat_id)
+        if grob:
+            error = grob
+        else:
+            hinweis = pruefe_ust_id_landesformat(customer.vat_id)
     return _render_form(
         request, customer, "", {},
-        hinweis,
+        error,
         company_vat_id=company.vat_id if company else None,
+        hinweis=hinweis,
     )
 
 
