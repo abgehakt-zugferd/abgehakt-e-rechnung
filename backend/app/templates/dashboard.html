@@ -263,6 +263,11 @@
                 </tbody>
             </table>
         </div>
+        {% elif draft_count %}
+        {# Nur Entwuerfe: nicht zur "ersten Rechnung" auffordern, der Verweis darunter fuehrt zu ihnen. #}
+        <div style="padding:24px 0; text-align:center;">
+            <h3 style="font-family:'Press Start 2P',monospace; font-size:var(--fs-klein); color:var(--text-dim);">NOCH KEINE GESTELLTEN RECHNUNGEN</h3>
+        </div>
         {% else %}
         <div style="padding:48px 0; text-align:center;">
             <div style="font-size:40px; margin-bottom:16px; opacity:0.3;">📜</div>
