@@ -371,3 +371,22 @@ def test_letzte_rechnungen_verweist_auf_ausgeblendete_entwuerfe(client, pg_sessi
     assert entwurf.invoice_number not in html
     assert 'data-entwuerfe-ausgeblendet="2"' in html
     assert "2 Entwürfe nicht gezeigt" in html
+
+
+def test_nur_entwuerfe_bietet_keine_erste_rechnung_an(client, pg_session):
+    """Gibt es nur Entwuerfe, ist die Liste leer. Der Leerzustand darf dann
+    nicht zur "ersten Rechnung" auffordern, sonst entsteht ein zweiter
+    Entwurf statt dass der vorhandene gestellt wird (320-1)."""
+    _inv(pg_session, "draft", "10.00")
+    html = client.get("/dashboard").text
+    assert "ERSTE RECHNUNG ERSTELLEN" not in html
+    assert "KEINE RECHNUNGEN VORHANDEN" not in html
+    assert 'data-entwuerfe-ausgeblendet="1"' in html
+    assert "1 Entwurf nicht gezeigt" in html
+
+
+def test_ohne_belege_bietet_erste_rechnung_an(client):
+    """Ohne jeden Beleg bleibt der Leerzustand mit dem Knopf stehen."""
+    html = client.get("/dashboard").text
+    assert "ERSTE RECHNUNG ERSTELLEN" in html
+    assert "data-entwuerfe-ausgeblendet" not in html
