@@ -344,3 +344,49 @@ def test_dashboard_zeigt_entwuerfe_unterzeile(pg_session, client):
     assert r.status_code == 200
     assert "/invoices?status=draft" in r.text
     assert "Entwurf" in r.text
+
+
+def test_letzte_rechnungen_ohne_entwuerfe(pg_session):
+    """Nach einem Auftragslauf verdraengen frische Entwuerfe die gestellten
+    Rechnungen aus "Letzte Rechnungen". Die Liste zeigt deshalb keine
+    Entwuerfe; die Zaehlung der Entwuerfe bleibt unberuehrt."""
+    from datetime import timedelta
+    gestellt = _inv(pg_session, "paid", "50.00",
+                    issue=kalender_heute() - timedelta(days=30))
+    for _ in range(10):
+        _inv(pg_session, "draft", "10.00")
+    ctx = main.dashboard(_request(), pg_session).context
+    nummern = [inv.invoice_number for inv in ctx["recent_invoices"]]
+    assert nummern == [gestellt.invoice_number]
+    assert ctx["draft_count"] == 10
+
+
+def test_letzte_rechnungen_verweist_auf_ausgeblendete_entwuerfe(client, pg_session):
+    """Damit kein Entwurf untergeht, nennt die Liste die ausgeblendeten
+    Entwuerfe und verlinkt die gefilterte Rechnungsliste."""
+    _inv(pg_session, "issued", "100.00")
+    entwurf = _inv(pg_session, "draft", "10.00")
+    _inv(pg_session, "draft", "10.00")
+    html = client.get("/dashboard").text
+    assert entwurf.invoice_number not in html
+    assert 'data-entwuerfe-ausgeblendet="2"' in html
+    assert "2 Entwürfe nicht gezeigt" in html
+
+
+def test_nur_entwuerfe_bietet_keine_erste_rechnung_an(client, pg_session):
+    """Gibt es nur Entwuerfe, ist die Liste leer. Der Leerzustand darf dann
+    nicht zur "ersten Rechnung" auffordern, sonst entsteht ein zweiter
+    Entwurf statt dass der vorhandene gestellt wird (320-1)."""
+    _inv(pg_session, "draft", "10.00")
+    html = client.get("/dashboard").text
+    assert "ERSTE RECHNUNG ERSTELLEN" not in html
+    assert "KEINE RECHNUNGEN VORHANDEN" not in html
+    assert 'data-entwuerfe-ausgeblendet="1"' in html
+    assert "1 Entwurf nicht gezeigt" in html
+
+
+def test_ohne_belege_bietet_erste_rechnung_an(client):
+    """Ohne jeden Beleg bleibt der Leerzustand mit dem Knopf stehen."""
+    html = client.get("/dashboard").text
+    assert "ERSTE RECHNUNG ERSTELLEN" in html
+    assert "data-entwuerfe-ausgeblendet" not in html

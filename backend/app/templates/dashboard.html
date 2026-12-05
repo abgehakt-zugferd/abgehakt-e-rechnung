@@ -263,6 +263,11 @@
                 </tbody>
             </table>
         </div>
+        {% elif draft_count %}
+        {# Nur Entwuerfe: nicht zur "ersten Rechnung" auffordern, der Verweis darunter fuehrt zu ihnen. #}
+        <div style="padding:24px 0; text-align:center;">
+            <h3 style="font-family:'Press Start 2P',monospace; font-size:var(--fs-klein); color:var(--text-dim);">NOCH KEINE GESTELLTEN RECHNUNGEN</h3>
+        </div>
         {% else %}
         <div style="padding:48px 0; text-align:center;">
             <div style="font-size:40px; margin-bottom:16px; opacity:0.3;">📜</div>
@@ -275,6 +280,13 @@
                 ERSTE RECHNUNG ERSTELLEN
             </a>
         </div>
+        {% endif %}
+        {% if draft_count %}
+        {# Entwuerfe stehen nicht in der Liste (main.dashboard); der Verweis haelt sie sichtbar. #}
+        <p data-entwuerfe-ausgeblendet="{{ draft_count }}" style="margin-top:10px; font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--text-dim);">
+            {{ draft_count }} Entw{{ 'urf' if draft_count == 1 else 'ürfe' }} nicht gezeigt:
+            <a href="/invoices?status=draft" style="color:var(--cyan);">alle Entwürfe ansehen</a>
+        </p>
         {% endif %}
     </div>
 </div>

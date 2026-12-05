@@ -16,6 +16,7 @@ Klammern.
 
 - **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
 - **Reverse Charge (AE): Monaco und Isle of Man akzeptieren FR- bzw. GB-Präfixe (#316).** Bei Kunden mit Land MC bzw. IM warnen französische bzw. britische USt-IdNr. nicht mehr als fremdes Präfix.
+- **Dashboard: „Letzte Rechnungen“ ohne Entwürfe.** Nach einem Auftragslauf verdrängten frische Entwürfe die gestellten Rechnungen aus der Liste. Entwürfe stehen dort nicht mehr; darunter steht ihre Zahl mit einem Verweis auf die Rechnungsliste mit Filter Entwurf.
 
 ### Behoben
 
