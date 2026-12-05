@@ -390,3 +390,13 @@ def test_ohne_belege_bietet_erste_rechnung_an(client):
     html = client.get("/dashboard").text
     assert "ERSTE RECHNUNG ERSTELLEN" in html
     assert "data-entwuerfe-ausgeblendet" not in html
+
+
+def test_letzte_rechnungen_ohne_verworfene(client, pg_session):
+    """Verworfene Entwuerfe sind nie gestellt worden. Die Rechnungsliste
+    blendet sie standardmaessig aus, die Uebersicht ebenso (#186)."""
+    gestellt = _inv(pg_session, "issued", "100.00")
+    verworfen = _inv(pg_session, "discarded", "10.00")
+    html = client.get("/dashboard").text
+    assert gestellt.invoice_number in html
+    assert verworfen.invoice_number not in html
