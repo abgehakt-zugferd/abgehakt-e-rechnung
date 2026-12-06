@@ -44,14 +44,14 @@ class ViesAttrappe:
 @pytest.fixture
 def vies_kunde(monkeypatch):
     a = ViesAttrappe()
-    monkeypatch.setattr("app.routers.customers.pruefe_ust_id_vies", a)
+    monkeypatch.setattr("app.services.ust_id_maske.pruefe_ust_id_vies", a)
     return a
 
 
 @pytest.fixture
 def vies_firma(monkeypatch):
     a = ViesAttrappe()
-    monkeypatch.setattr("app.routers.settings.pruefe_ust_id_vies", a)
+    monkeypatch.setattr("app.services.ust_id_maske.pruefe_ust_id_vies", a)
     return a
 
 

@@ -13,10 +13,6 @@ from app.services.customer_number import next_customer_number
 from app.services import empfaenger
 from app.services import kundenformular as kform
 from app.services import ust_id_maske
-from app.services.ust_id_pruefung import (
-    pruefe_ust_id_vies,
-    speichern as ust_speichern,
-)
 from app.services.steuerstatus import UST_STATUS_UNGEKLAERT
 from app.branding import register_branding_globals
 from app.darstellung import registriere_darstellungsfilter
@@ -220,15 +216,12 @@ def _kunde_aktualisieren(request, db, customer, *, number, bank, stamm, steuer, 
 def _vies_nach_speichern(db, customer):
     """Erst nach erfolgreichem Speichern und bestaetigter Einwilligung (#274)."""
     ziel = f"/customers/{customer.id}/bearbeiten"
-    if not customer.vat_id:
-        return RedirectResponse(
-            url=f"{ziel}?vies_error={quote('Keine USt-IdNr. zum Pruefen.')}", status_code=303,
-        )
     company = _get_company(db)
-    ergebnis = pruefe_ust_id_vies(
-        customer.vat_id, customer.name, company.vat_id if company else None,
-    )
-    ust_speichern(customer, ergebnis)
+    meldung = ust_id_maske.vies_pruefen(customer, company.vat_id if company else None)
+    if meldung:
+        return RedirectResponse(
+            url=f"{ziel}?vies_error={quote(meldung)}", status_code=303,
+        )
     db.commit()
     return RedirectResponse(url=ziel, status_code=303)
 
