@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.database import get_db
 from app.models.company import Company
-from app.models.customer import Customer
 from app.models.invoice import Invoice
 from app.services.customer_guard import CustomerDeleteError
 from app.services.invoice_guard import InvoiceStateError
@@ -320,10 +319,11 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
 
     # Ohne Entwuerfe: Nach einem Auftragslauf verdraengen sie sonst die
     # gestellten Rechnungen. Die Vorlage verweist auf die ausgeblendeten.
+    # Ohne verworfene: nie gestellt, auch die Rechnungsliste blendet sie aus (#186).
+    # Kein Join auf Customer: er filterte nur, und die Vorlage faengt fehlende Kunden ab.
     recent_invoices = (
         db.query(Invoice)
-        .join(Customer)
-        .filter(Invoice.status != "draft")
+        .filter(Invoice.status.notin_(("draft", "discarded")))
         .order_by(Invoice.issue_date.desc())
         .limit(10)
         .all()
