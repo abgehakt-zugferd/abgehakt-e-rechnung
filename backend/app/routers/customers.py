@@ -12,13 +12,10 @@ from app.models.company import Company
 from app.services.customer_number import next_customer_number
 from app.services import empfaenger
 from app.services import kundenformular as kform
-from app.services.ust_id_muster import pruefe_ust_id_landesformat
+from app.services import ust_id_maske
 from app.services.ust_id_pruefung import (
-    normalisiere_ust_id,
-    pruefe_ust_id_format,
     pruefe_ust_id_vies,
     speichern as ust_speichern,
-    zuruecksetzen as ust_zuruecksetzen,
 )
 from app.services.steuerstatus import UST_STATUS_UNGEKLAERT
 from app.branding import register_branding_globals
@@ -53,51 +50,6 @@ def _number_taken(db: Session, number: str, exclude_id=None) -> bool:
 
 def _get_company(db: Session) -> Company | None:
     return db.query(Company).filter(Company.id == 1).first()
-
-
-def _ust_id_verarbeiten(
-    customer: Customer,
-    roh_vat_id: str,
-) -> tuple[str | None, str | None]:
-    """Normalisiert USt-IdNr. und setzt Pruefstand zurueck bei Aenderung. Kein VIES-Abruf."""
-    neu = normalisiere_ust_id(roh_vat_id) if (roh_vat_id or "").strip() else None
-    if neu:
-        fmt = pruefe_ust_id_format(neu)
-        if fmt:
-            return neu, fmt
-    alt = customer.vat_id
-    if not neu:
-        ust_zuruecksetzen(customer)
-        customer.vat_id = None
-        return None, None
-    # Landesformat nur bei Aenderung: sonst blockiert eine alte, falsch
-    # geschriebene Bestandsnummer jede reine Adressaenderung (#314).
-    if neu != alt:
-        landes = pruefe_ust_id_landesformat(neu)
-        if landes:
-            return neu, landes
-        ust_zuruecksetzen(customer)
-    customer.vat_id = neu
-    return neu, None
-
-
-def _stammdaten_und_steuer(
-    customer: Customer,
-    *,
-    name, address_line1, address_line2, zip_code, city, country,
-    email, cc_emails, phone, notes, is_active,
-    ust_status, gutschriftempfaenger, tax_number,
-) -> None:
-    kform.stammdaten_setzen(
-        customer, name=name, address_line1=address_line1,
-        address_line2=address_line2, zip_code=zip_code, city=city,
-        country=country, email=email, cc_emails=cc_emails, phone=phone,
-        notes=notes, is_active=is_active,
-    )
-    kform.steuer_speichern(
-        customer, ust_status=ust_status,
-        gutschriftempfaenger=gutschriftempfaenger, tax_number=tax_number,
-    )
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -140,10 +92,10 @@ def _kunde_anlegen(request, db, *, number, values, bank, stamm, steuer, vorgaben
         return _render_form(request, None, number, values,
                             f"Kundennummer bereits vergeben: {number}")
     customer = Customer(customer_number=number)
-    _stammdaten_und_steuer(customer, **stamm, **steuer)
+    kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
     kform.bank_speichern(customer, bank_felder)
-    _, ust_fehler = _ust_id_verarbeiten(customer, vat_id)
+    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
     if ust_fehler:
         values["vat_id"] = customer.vat_id or vat_id
         return _render_form(request, None, number, values, ust_fehler)
@@ -212,13 +164,8 @@ def edit_customer_form(customer_id: uuid.UUID, request: Request, db: Session = D
     company = _get_company(db)
     error = vies_error.strip() or None
     hinweis = None
-    # Speichern sperrt grobe Formatfehler, unverändertes Landesformat nur Hinweis (#317).
-    if not error and customer.vat_id:
-        grob = pruefe_ust_id_format(customer.vat_id)
-        if grob:
-            error = grob
-        else:
-            hinweis = pruefe_ust_id_landesformat(customer.vat_id)
+    if not error:
+        error, hinweis = ust_id_maske.meldung_beim_oeffnen(customer.vat_id)
     return _render_form(
         request, customer, "", {},
         error,
@@ -247,10 +194,10 @@ def _kunde_aktualisieren(request, db, customer, *, number, bank, stamm, steuer, 
         return _render_form(request, customer, "", {},
                             f"Kundennummer bereits vergeben: {number}")
     customer.customer_number = number
-    _stammdaten_und_steuer(customer, **stamm, **steuer)
+    kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
     kform.bank_speichern(customer, bank_felder)
-    _, ust_fehler = _ust_id_verarbeiten(customer, vat_id)
+    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
     if ust_fehler:
         return _render_form(
             request, customer, "", {"vat_id": customer.vat_id or vat_id}, ust_fehler,

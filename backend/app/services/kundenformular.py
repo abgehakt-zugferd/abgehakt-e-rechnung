@@ -120,6 +120,25 @@ def steuer_speichern(
     )
 
 
+def stamm_und_steuer_speichern(
+    customer: Customer,
+    *,
+    name, address_line1, address_line2, zip_code, city, country,
+    email, cc_emails, phone, notes, is_active,
+    ust_status, gutschriftempfaenger, tax_number,
+) -> None:
+    stammdaten_setzen(
+        customer, name=name, address_line1=address_line1,
+        address_line2=address_line2, zip_code=zip_code, city=city,
+        country=country, email=email, cc_emails=cc_emails, phone=phone,
+        notes=notes, is_active=is_active,
+    )
+    steuer_speichern(
+        customer, ust_status=ust_status,
+        gutschriftempfaenger=gutschriftempfaenger, tax_number=tax_number,
+    )
+
+
 def formularwerte(
     *,
     number: str,
