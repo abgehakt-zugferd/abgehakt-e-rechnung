@@ -10,13 +10,10 @@ from app.routers import settings_mailtext
 from app.routers.settings_zeilen import get_or_create_app_config, get_or_create_company
 from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
 from app.services.invoice_number import pruefe_praefix
-from app.services.ust_id_muster import pruefe_ust_id_landesformat
+from app.services import ust_id_maske
 from app.services.ust_id_pruefung import (
-    normalisiere_ust_id,
-    pruefe_ust_id_format,
     pruefe_ust_id_vies,
     speichern as ust_speichern,
-    zuruecksetzen as ust_zuruecksetzen,
 )
 from app.services.adresse import bereinige_adresszeile2
 from app.services.ersteinrichtung import einrichtung_nachziehen
@@ -149,18 +146,9 @@ def save_company(
         )
 
     company = get_or_create_company(db)
-    alt_vat = company.vat_id
-    neu_vat = normalisiere_ust_id(vat_id) if (vat_id or "").strip() else None
-    if neu_vat:
-        fmt = pruefe_ust_id_format(neu_vat)
-        if fmt:
-            return settings_page(request, db, saved=False, error=fmt)
-        # Landesformat nur bei Aenderung: Bestandsnummer mit altem Muster
-        # darf Adressaenderungen nicht sperren (#314).
-        if neu_vat != alt_vat:
-            landes = pruefe_ust_id_landesformat(neu_vat)
-            if landes:
-                return settings_page(request, db, saved=False, error=landes)
+    # ZUERST pruefen, dann erst etwas setzen (siehe Kommentar oben zum Praefix).
+    if (meldung := ust_id_maske.uebernehmen(company, vat_id)):
+        return settings_page(request, db, saved=False, error=meldung)
     company.name = name.strip()
     company.address_line1 = address_line1.strip()
     company.address_line2 = bereinige_adresszeile2(name, address_line2)
@@ -168,13 +156,6 @@ def save_company(
     company.city = city.strip()
     company.country = normalisiere_land(country)
     company.tax_number = tax_number.strip() or None
-    if not neu_vat:
-        ust_zuruecksetzen(company)
-        company.vat_id = None
-    else:
-        if neu_vat != alt_vat:
-            ust_zuruecksetzen(company)
-        company.vat_id = neu_vat
     company.email = email.strip() or None
     company.phone = phone.strip() or None
     company.contact_name = contact_name.strip() or None
