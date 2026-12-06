@@ -91,14 +91,16 @@ def _kunde_anlegen(request, db, *, number, values, bank, stamm, steuer, vorgaben
     if _number_taken(db, number):
         return _render_form(request, None, number, values,
                             f"Kundennummer bereits vergeben: {number}")
-    customer = Customer(customer_number=number)
+    customer = Customer()
+    # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
+    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
+    if ust_fehler:
+        values["vat_id"] = vat_id
+        return _render_form(request, None, number, values, ust_fehler)
+    customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
     kform.bank_speichern(customer, bank_felder)
-    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
-    if ust_fehler:
-        values["vat_id"] = customer.vat_id or vat_id
-        return _render_form(request, None, number, values, ust_fehler)
     db.add(customer)
     try:
         db.commit()
@@ -193,15 +195,16 @@ def _kunde_aktualisieren(request, db, customer, *, number, bank, stamm, steuer, 
     if number != customer.customer_number and _number_taken(db, number, exclude_id=customer.id):
         return _render_form(request, customer, "", {},
                             f"Kundennummer bereits vergeben: {number}")
+    # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
+    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
+    if ust_fehler:
+        return _render_form(
+            request, customer, "", {"vat_id": vat_id}, ust_fehler,
+        )
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
     kform.bank_speichern(customer, bank_felder)
-    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
-    if ust_fehler:
-        return _render_form(
-            request, customer, "", {"vat_id": customer.vat_id or vat_id}, ust_fehler,
-        )
     try:
         db.commit()
     except IntegrityError:
