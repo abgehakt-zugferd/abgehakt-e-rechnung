@@ -185,3 +185,39 @@ def test_kreuz_forward_only_umdatieren_gleiche_ablehnung(pg_session):
     with pytest.raises(AufstellungStateError):
         pg_session.commit()
     pg_session.rollback()
+
+
+# Fallmatrix aus der Durchsicht (smell-digger D-3): FK an BESTEHENDER Position
+# und Herausloesen per Collection; beide veraendern einen finalisierten Beleg.
+
+@pytest.mark.parametrize("status", ["issued", "paid", "cancelled"])
+def test_bestehende_position_per_fk_in_finalisierte_rechnung_umhaengen_abgewiesen(
+    pg_session, status,
+):
+    entwurf = _invoice_with_item(pg_session, status="draft")
+    final = _invoice_with_item(pg_session, status=status)
+    entwurf.items[0].invoice_id = final.id
+    with pytest.raises(InvoiceStateError):
+        pg_session.commit()
+    pg_session.rollback()
+
+
+@pytest.mark.parametrize("status", ["issued", "paid", "cancelled"])
+def test_position_aus_finalisierter_rechnung_herausloesen_abgewiesen(pg_session, status):
+    final = _invoice_with_item(pg_session, status=status)
+    final.items.remove(final.items[0])
+    with pytest.raises(InvoiceStateError):
+        pg_session.commit()
+    pg_session.rollback()
+
+
+def test_finalisieren_im_selben_flush_sperrt_eigene_positionen_nicht(pg_session):
+    """Massgeblich ist der COMMITTETE Status des Ziels, nicht der im Speicher:
+    wer draft -> issued setzt und im selben Flush die Positionen noch anfasst,
+    erstellt den Beleg noch (Storno finalisieren, test_auftragsschluessel)."""
+    inv = _invoice_with_item(pg_session, status="draft")
+    pos = inv.items[0]
+    assert pos.invoice is inv  # Ziel geladen: genau der Zweig, der den Status liest
+    inv.status = "issued"
+    pos.description = "Beim Finalisieren angepasst"
+    pg_session.commit()
