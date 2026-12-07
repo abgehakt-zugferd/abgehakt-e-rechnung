@@ -34,32 +34,19 @@ class Belegart:
     loesch_hinweis: str
 
 
-def pruefe_statusuebergang(
-    old_status: str,
-    status_hist,
-    allowed: Mapping[str, AbstractSet[str]],
-    error_cls: type[Exception],
-) -> str | None:
+def pruefe_statusuebergang(old_status: str, status_hist, art: Belegart) -> str | None:
     """Erlaubte Uebergaenge; liefert den neuen Status oder None ohne Wechsel."""
     if not status_hist.has_changes():
         return None
     new_status = status_hist.added[0] if status_hist.added else None
-    if new_status not in allowed.get(old_status, set()):
-        raise error_cls(
+    if new_status not in art.allowed_transitions.get(old_status, set()):
+        raise art.error_cls(
             f"Illegaler Statusübergang {old_status!r} → {new_status!r}."
         )
     return new_status
 
 
-def pruefe_inhalt(
-    obj,
-    old_status: str,
-    *,
-    finalized: AbstractSet[str],
-    mutable_after_finalize: AbstractSet[str],
-    error_cls: type[Exception],
-    bezeichnung: str,
-) -> None:
+def pruefe_inhalt(obj, old_status: str, art: Belegart) -> None:
     """Inhaltssperre finalisierter Belege inkl. auftragsschluessel_offen nur leeren."""
     # Auftragsschluessel-Sperre (Festlegung 12): Nach dem Finalisieren darf
     # auftragsschluessel_offen nur GELEERT werden (Wert → NULL). Setzen
@@ -73,25 +60,25 @@ def pruefe_inhalt(
     # das Leeren — Storno-Finalisierung des Originals, manuelles Stornieren
     # — nicht an der allgemeinen Sperre scheitert.)
     ao_hist = get_history(obj, "auftragsschluessel_offen")
-    if ao_hist.has_changes() and old_status in finalized:
+    if ao_hist.has_changes() and old_status in art.finalized:
         # get_history liefert das Leeren (Wert → NULL) als added=[None];
         # verboten ist jeder NEUE Wert, erlaubt ist nur None.
         neuer_wert = ao_hist.added[0] if ao_hist.added else None
         if neuer_wert is not None:
-            raise error_cls(
+            raise art.error_cls(
                 "auftragsschluessel_offen darf nach dem Finalisieren nur geleert "
                 "werden — Setzen oder Aendern sperrt einen Auftragsschluessel, "
                 "der schon freigegeben oder von einem anderen Beleg belegt ist."
             )
 
-    if old_status in finalized:
+    if old_status in art.finalized:
         for col_attr in obj.__mapper__.column_attrs:
             key = col_attr.key
-            if key in mutable_after_finalize:
+            if key in art.mutable_after_finalize:
                 continue
             if get_history(obj, key).has_changes():
-                raise error_cls(
-                    f"Finalisierte {bezeichnung} ({old_status}) ist unveränderlich "
+                raise art.error_cls(
+                    f"Finalisierte {art.bezeichnung} ({old_status}) ist unveränderlich "
                     f"(GoBD) — Feld {key!r} darf nicht geändert werden. "
                     "Korrektur nur per Storno."
                 )

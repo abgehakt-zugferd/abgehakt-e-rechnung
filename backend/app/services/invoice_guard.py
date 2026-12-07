@@ -111,9 +111,7 @@ def _guard_item(session: Session, item: InvoiceItem, new_invoices: set) -> None:
 
 
 def _pruefe_statusuebergang(session, obj, old_status, status_hist) -> None:
-    new_status = pruefe_statusuebergang(
-        old_status, status_hist, ALLOWED_TRANSITIONS, InvoiceStateError,
-    )
+    new_status = pruefe_statusuebergang(old_status, status_hist, RECHNUNG)
     if new_status is None:
         return
     # Eine gestellte Gutschrift ist endgueltig (Issue #142): storniert,
@@ -173,9 +171,7 @@ def _pruefe_bezahlt_am(session, obj, old_status, status_hist) -> None:
 
 
 def _pruefe_rechnung_aenderung(session, obj) -> None:
-    old_status = sperrkern.vorstatus_ermitteln(
-        session, obj, Invoice, InvoiceStateError, "Rechnung",
-    )
+    old_status = sperrkern.vorstatus_ermitteln(session, obj, RECHNUNG)
     status_hist = get_history(obj, "status")
     _pruefe_statusuebergang(session, obj, old_status, status_hist)
 
@@ -197,13 +193,7 @@ def _pruefe_rechnung_aenderung(session, obj) -> None:
         Invoice, InvoiceStateError,
     )
     _pruefe_bezahlt_am(session, obj, old_status, status_hist)
-    pruefe_inhalt(
-        obj, old_status,
-        finalized=FINALIZED,
-        mutable_after_finalize=MUTABLE_AFTER_FINALIZE,
-        error_cls=InvoiceStateError,
-        bezeichnung="Rechnung",
-    )
+    pruefe_inhalt(obj, old_status, RECHNUNG)
 
 
 def _before_flush(session: Session, flush_context, instances) -> None:

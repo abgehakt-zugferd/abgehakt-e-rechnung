@@ -26,16 +26,20 @@ def vorwert(session: Session, obj, attr: str, model):
     return _wert_in_db(session, model, obj.id, attr)
 
 
-def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnung: str) -> str:
-    """Status VOR dem Flush ermitteln (robust gegen (un)geladene Attribute)."""
+def vorstatus_ermitteln(session: Session, obj, art) -> str:
+    """Status VOR dem Flush ermitteln (robust gegen (un)geladene Attribute).
+
+    `art` traegt model, error_cls und bezeichnung (Belegart); hier absichtlich
+    ohne Import von sperrkern_beleg, sonst Ladezirkel.
+    """
     hist = get_history(obj, "status")
     if not hist.has_changes():
         return obj.status
     # Status geändert: Vorwert aus History oder DB; fail-closed, wenn das nicht gelingt.
-    prev = vorwert(session, obj, "status", model)
+    prev = vorwert(session, obj, "status", art.model)
     if prev is None:
-        raise error_cls(
-            f"Vorheriger Status von {belegbezeichnung} {obj.id} konnte nicht ermittelt "
+        raise art.error_cls(
+            f"Vorheriger Status von {art.bezeichnung} {obj.id} konnte nicht ermittelt "
             "werden — Flush abgebrochen (GoBD-Guard)."
         )
     return prev

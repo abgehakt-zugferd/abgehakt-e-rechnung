@@ -147,14 +147,10 @@ def _before_flush(session: Session, flush_context, instances) -> None:
 
 def _pruefe_aenderung(session, obj):
     pruefe_stornobezug(obj, AufstellungStateError)
-    old_status = sperrkern.vorstatus_ermitteln(
-        session, obj, Aufstellung, AufstellungStateError, "Aufstellung",
-    )
+    old_status = sperrkern.vorstatus_ermitteln(session, obj, AUFSTELLUNG)
     status_hist = get_history(obj, "status")
 
-    new_status = pruefe_statusuebergang(
-        old_status, status_hist, ALLOWED_TRANSITIONS, AufstellungStateError,
-    )
+    new_status = pruefe_statusuebergang(old_status, status_hist, AUFSTELLUNG)
     if new_status == "cancelled":
         pruefe_aufhebung(session, obj, AufstellungStateError)
     # Stellen heisst: mit Ausstellungsdatum. Es ist die einzige
@@ -172,13 +168,7 @@ def _pruefe_aenderung(session, obj):
         Aufstellung, AufstellungStateError,
     )
 
-    pruefe_inhalt(
-        obj, old_status,
-        finalized=FINALIZED,
-        mutable_after_finalize=MUTABLE_AFTER_FINALIZE,
-        error_cls=AufstellungStateError,
-        bezeichnung="Aufstellung",
-    )
+    pruefe_inhalt(obj, old_status, AUFSTELLUNG)
 
 
 def register_aufstellung_guard() -> None:
