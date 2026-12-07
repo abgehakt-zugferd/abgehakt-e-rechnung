@@ -1,29 +1,24 @@
-from decimal import Decimal
-
 from fastapi import APIRouter, Depends, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.services import datev_email, empfaenger, mailtext
+from app.services import datev_email, empfaenger, firmenformular, mailtext
 from app.routers import settings_mailtext
+from app.routers.settings_firma_post import firma_post
 from app.routers.settings_zeilen import get_or_create_app_config, get_or_create_company
-from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
-from app.services.invoice_number import pruefe_praefix
 from app.services import ust_id_maske
-from app.services.adresse import bereinige_adresszeile2
 from app.services.ersteinrichtung import einrichtung_nachziehen
 from app.services.pflichtangaben import RECHTSFORMEN, pflichtangaben
 from app.services.protokoll import PROTOKOLL_VERSION
 from app.services.steuer_ruecklage import (
     gewerbe_hebesatz as ruecklage_hebesatz,
     kst_satz_percent as ruecklage_kst,
-    pruefe_eingaben as pruefe_steuer_ruecklage,
     soli_auf_kst_percent as ruecklage_soli,
 )
 from app.branding import register_branding_globals
 from app.darstellung import registriere_darstellungsfilter
-from app.laender import land_pruefen, normalisiere_land, registriere_laender_globals
+from app.laender import registriere_laender_globals
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -46,6 +41,8 @@ def settings_page(
     error: str = "",
     mail_werte: dict | None = None,
     mail_fehler: dict | None = None,
+    werte: dict | None = None,
+    fehler: dict | None = None,
 ):
     company = get_or_create_company(db)
     config = get_or_create_app_config(db)  # Template braucht ihn für die CC-Vorbelegung (#147)
@@ -55,6 +52,8 @@ def settings_page(
     # die auch beim Versand verwendet werden, statt DB und .env inkonsistent zu mischen.
     effective = datev_email._get_effective_smtp_config(db)
     mail_werte = settings_mailtext.mail_form_werte(config, mail_werte)
+    fehler = fehler or {}
+    werte = werte if werte is not None else firmenformular.werte_aus_firma(company)
     return templates.TemplateResponse(request, "settings/index.html", {
         "company": company,
         "rechtsformen": RECHTSFORMEN,
@@ -70,6 +69,9 @@ def settings_page(
             "soli": ruecklage_soli(company),
             "hebesatz": ruecklage_hebesatz(company),
         },
+        "werte": werte,
+        "fehler": fehler,
+        "erstes_fehlerfeld": firmenformular.erstes_fehlerfeld(fehler),
         "saved": saved,
         "error": error,
         "mail_werte": mail_werte,
@@ -81,37 +83,10 @@ def settings_page(
 @router.post("/firma")
 def save_company(
     request: Request,
-    name: str = Form(...),
-    address_line1: str = Form(...),
-    address_line2: str = Form(""),
-    zip_code: str = Form(...),
-    city: str = Form(...),
-    country: str = Form(...),
-    tax_number: str = Form(""),
-    vat_id: str = Form(""),
-    email: str = Form(""),
-    phone: str = Form(""),
-    contact_name: str = Form(""),
-    bank_iban: str = Form(""),
-    bank_bic: str = Form(""),
-    bank_name: str = Form(""),
-    rechtsform: str = Form(""),
-    sitz: str = Form(""),
-    registergericht: str = Form(""),
-    registernummer: str = Form(""),
-    vertretung: str = Form(""),
-    aufsichtsrat_vorsitz: str = Form(""),
-    invoice_prefix: str = Form("RE"),
-    invoice_year_in_number: str = Form("on"),
-    payment_terms_default: str = Form(""),
-    payment_terms_default_en: str = Form(""),
-    kst_satz_percent: str = Form("15"),
-    soli_auf_kst_percent: str = Form("5.5"),
-    gewerbe_hebesatz: str = Form("400"),
-    danach_vies: str = Form(""),
-    bestaetigt: str = Form(""),
+    post: tuple[dict, str, str] = Depends(firma_post),
     db: Session = Depends(get_db),
 ):
+    werte, danach_vies, bestaetigt = post
     if danach_vies == "1" and bestaetigt != "1":
         raise HTTPException(400, "Einwilligung erforderlich")
     # ZUERST prüfen, dann erst etwas setzen: der Präfix wird Teil des Dateinamens
@@ -119,58 +94,15 @@ def save_company(
     # schöbe den Beleg aus dem Archiv heraus, während die Datenbank „gestellt"
     # sagt. Würde erst am Ende geprüft, hingen die übrigen Zuweisungen bereits in
     # der Sitzung und ein späterer Commit an anderer Stelle nähme sie mit.
-    if (meldung := pruefe_praefix(invoice_prefix)):
-        return settings_page(request, db, saved=False, error=meldung)
-    if (meldung := land_pruefen(country)):
-        return settings_page(request, db, saved=False, error=meldung)
-    if rechtsform not in RECHTSFORMEN:
-        return settings_page(request, db, saved=False,
-                             error="Bitte die Rechtsform wählen (Pflichtangaben auf Rechnungen).")
-    if (meldung := pruefe_steuer_ruecklage(kst_satz_percent, soli_auf_kst_percent, gewerbe_hebesatz)):
-        return settings_page(request, db, saved=False, error=meldung)
-    if (meldung := pruefe_iban(bank_iban)):
-        return settings_page(request, db, saved=False, error=meldung)
-    if (meldung := pruefe_bic(bank_bic)):
-        return settings_page(request, db, saved=False, error=meldung)
-
-    de_terms = payment_terms_default.strip()
-    en_terms = payment_terms_default_en.strip()
-    if not de_terms or not en_terms:
-        return settings_page(
-            request, db, saved=False,
-            error="Deutsche und englische Standard-Zahlungsbedingungen sind Pflichtfelder.",
-        )
-
     company = get_or_create_company(db)
+    fehler = firmenformular.eingaben_pruefen(werte=werte, eintrag=company)
+    if fehler:
+        return settings_page(request, db, saved=False, werte=werte, fehler=fehler)
     # ZUERST pruefen, dann erst etwas setzen (siehe Kommentar oben zum Praefix).
-    if (meldung := ust_id_maske.uebernehmen(company, vat_id)):
-        return settings_page(request, db, saved=False, error=meldung)
-    company.name = name.strip()
-    company.address_line1 = address_line1.strip()
-    company.address_line2 = bereinige_adresszeile2(name, address_line2)
-    company.zip_code = zip_code.strip()
-    company.city = city.strip()
-    company.country = normalisiere_land(country)
-    company.tax_number = tax_number.strip() or None
-    company.email = email.strip() or None
-    company.phone = phone.strip() or None
-    company.contact_name = contact_name.strip() or None
-    company.bank_iban = normalisiere_iban(bank_iban)
-    company.bank_bic = normalisiere_bic(bank_bic)
-    company.bank_name = bank_name.strip() or None
-    company.rechtsform = rechtsform
-    company.sitz = sitz.strip() or None
-    company.registergericht = registergericht.strip() or None
-    company.registernummer = registernummer.strip() or None
-    company.vertretung = vertretung.strip() or None
-    company.aufsichtsrat_vorsitz = aufsichtsrat_vorsitz.strip() or None
-    company.invoice_prefix = invoice_prefix.strip() or "RE"
-    company.invoice_year_in_number = invoice_year_in_number == "on"
-    company.payment_terms_default = de_terms
-    company.payment_terms_default_en = en_terms
-    company.kst_satz_percent = Decimal(kst_satz_percent.replace(",", ".").strip())
-    company.soli_auf_kst_percent = Decimal(soli_auf_kst_percent.replace(",", ".").strip())
-    company.gewerbe_hebesatz = int(gewerbe_hebesatz.strip())
+    if (meldung := firmenformular.speichern(company, werte)):
+        return settings_page(
+            request, db, saved=False, werte=werte, fehler={"vat_id": meldung},
+        )
     einrichtung_nachziehen(company)
     db.commit()
     if danach_vies == "1":

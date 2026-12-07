@@ -1,0 +1,132 @@
+{% set werte = werte if werte is defined else {} %}
+{% set fehler = fehler if fehler is defined else {} %}
+{% set erstes = erstes_fehlerfeld if erstes_fehlerfeld is defined else None %}
+{% import "partials/formular_feld.html" as feld %}
+{% import "partials/land_auswahl.html" as land_auswahl %}
+<form id="settings-firma" method="post" action="/settings/firma" class="space-y-5 mb-6">
+    <div class="card space-y-4">
+        <h2>FIRMENDATEN</h2>
+        <p style="font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--text-dim);">{{ company.name }} · Erscheinen auf jeder Rechnung · Pflicht nach § 14 UStG</p>
+
+        {{ feld.text('name', 'Firmenname', werte, fehler, erstes, required=true) }}
+        {{ feld.text('address_line1', 'Adresszeile 1', werte, fehler, erstes, required=true) }}
+        {{ feld.text('address_line2', 'Adresszusatz (z. B. Gebaeude, Etage)', werte, fehler, erstes) }}
+        <div class="grid grid-cols-2 gap-4">
+            {{ feld.text('zip_code', 'PLZ', werte, fehler, erstes, required=true) }}
+            {{ feld.text('city', 'Stadt', werte, fehler, erstes, required=true) }}
+        </div>
+        <div>
+            <label class="label" for="country">Land</label>
+            {{ land_auswahl.land_auswahl('country', werte.get('country', ''), liste=ISO_LAENDER, attrs=feld.fehler_attribute('country', fehler, erstes)) }}
+            {{ feld.fehlerzeile('country', fehler) }}
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:6px;">RECHTSFORM UND REGISTER</h3>
+            <p class="hilfe hilfe--gross" style="margin-bottom:14px;">
+                Pflichtangaben auf Geschäftsbriefen (§ 35a GmbHG, § 80 AktG, §§ 37a, 125a HGB). Stehen im Fuß jeder Rechnung und in der E-Rechnung.
+            </p>
+            {% if pflicht_hinweis %}
+            <p class="label" style="color:var(--pink); text-transform:none; margin-bottom:12px;">{{ pflicht_hinweis }}</p>
+            {% endif %}
+            <div>
+                <label class="label" for="rechtsform">Rechtsform *</label>
+                <select name="rechtsform" required class="input"
+                        {{ feld.fehler_attribute('rechtsform', fehler, erstes) }}>
+                    <option value=""{% if not werte.get('rechtsform') %} selected{% endif %}>Bitte wählen</option>
+                    {% for schluessel, bezeichnung in rechtsformen.items() %}
+                    <option value="{{ schluessel }}"{% if werte.get('rechtsform') == schluessel %} selected{% endif %}>{{ bezeichnung }}</option>
+                    {% endfor %}
+                </select>
+                {{ feld.fehlerzeile('rechtsform', fehler) }}
+            </div>
+            <div class="grid grid-cols-2 gap-4" style="margin-top:12px;">
+                {{ feld.text('registergericht', 'Registergericht', werte, fehler, erstes, placeholder='Amtsgericht …') }}
+                {{ feld.text('registernummer', 'Registernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='HRB …') }}
+                {{ feld.text('sitz', 'Sitz (falls abweichend von Stadt)', werte, fehler, erstes, placeholder=werte.get('city', '')) }}
+                {{ feld.text('vertretung', 'Geschäftsführung / Vorstand (alle)', werte, fehler, erstes, placeholder='Vorname Name, Vorname Name') }}
+                {{ feld.text('aufsichtsrat_vorsitz', 'Vorsitz des Aufsichtsrats (falls vorhanden)', werte, fehler, erstes) }}
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:14px;">STEUER (mind. eines erforderlich)</h3>
+            <div class="grid grid-cols-2 gap-4">
+                {{ feld.text('tax_number', 'Steuernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='123/456/78901') }}
+                <div>
+                    <label class="label" for="vat_id">USt-IdNr.</label>
+                    <input type="text" name="vat_id" value="{{ werte.get('vat_id', '') or '' }}" placeholder="DE und neun Ziffern" class="input font-mono"
+                           {{ feld.fehler_attribute('vat_id', fehler, erstes) }}>
+                    {{ feld.fehlerzeile('vat_id', fehler) }}
+                    {% with entity=company, pruefen_url='/settings/firma', form_root='settings-firma' %}
+                    {% include "partials/ust_id_vies_status.html" %}
+                    {% endwith %}
+                </div>
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:6px;">STEUER-RÜCKLAGE (ÜBERSICHT)</h3>
+            <p class="hilfe hilfe--gross" style="margin-bottom:14px;">
+                Pauschale GmbH-Schätzung für die Kennzahl „Gesch. Steuerabgaben“ — Körperschaftsteuer, Solidaritätszuschlag und Gewerbesteuer auf den Nettoumsatz (ohne Ausgaben = Gewinn-Schätzung).
+            </p>
+            <div class="grid grid-cols-2 gap-4">
+                {{ feld.text('kst_satz_percent', 'Körperschaftsteuer %', werte, fehler, erstes, klasse='input font-mono', style='max-width:120px;') }}
+                {{ feld.text('soli_auf_kst_percent', 'Solidaritätszuschlag auf KSt %', werte, fehler, erstes, klasse='input font-mono', style='max-width:120px;') }}
+                <div>
+                    <label class="label" for="gewerbe_hebesatz">Gewerbehebesatz %</label>
+                    <input type="number" name="gewerbe_hebesatz" value="{{ werte.get('gewerbe_hebesatz', '') or '' }}"
+                           min="200" max="900" step="1" class="input font-mono" style="max-width:120px;"
+                           {{ feld.fehler_attribute('gewerbe_hebesatz', fehler, erstes) }}>
+                    {{ feld.fehlerzeile('gewerbe_hebesatz', fehler) }}
+                    <p class="label" style="margin-top:6px; text-transform:none;">Messzahl 3,5 % × Hebesatz ÷ 100 = Gewerbesteuer auf Gewinn.</p>
+                </div>
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:14px;">KONTAKT</h3>
+            <div class="grid grid-cols-2 gap-4">
+                {{ feld.text('email', 'E-Mail', werte, fehler, erstes, typ='email') }}
+                {{ feld.text('phone', 'Telefon', werte, fehler, erstes, typ='tel') }}
+                <div class="col-span-2">
+                    {{ feld.text('contact_name', 'Ansprechpartner', werte, fehler, erstes, placeholder=werte.get('name', '')) }}
+                    <p class="label" style="margin-top:6px; text-transform:none;">Steht als Ansprechpartner auf jeder Rechnung. Leer lassen, dann steht dort der Firmenname.</p>
+                </div>
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:14px;">BANKVERBINDUNG (SEPA)</h3>
+            <div class="grid grid-cols-2 gap-4">
+                {{ feld.text('bank_iban', 'IBAN', werte, fehler, erstes, klasse='input font-mono', placeholder='DE00 1234 5678...') }}
+                {{ feld.text('bank_bic', 'BIC', werte, fehler, erstes, klasse='input font-mono', placeholder='DEUTDEDB') }}
+            </div>
+            <div style="margin-top:16px;">
+                {{ feld.text('bank_name', 'Bankname', werte, fehler, erstes) }}
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:16px;">
+            <h3 style="margin-bottom:14px;">RECHNUNGSNUMMERN</h3>
+            <div class="grid grid-cols-2 gap-4">
+                {{ feld.text('invoice_prefix', 'Präfix', werte, fehler, erstes, style='max-width:100px;') }}
+                <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
+                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--text);">
+                        <input type="checkbox" name="invoice_year_in_number"
+                               {% if werte.get('invoice_year_in_number') %}checked{% endif %}>
+                        Jahr in Nummer (RE-2026-001)
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        {{ feld.area('payment_terms_default', 'Standard-Zahlungsbedingungen (Deutsch)', werte, fehler, erstes, rows=2, required=true) }}
+        {{ feld.area('payment_terms_default_en', 'Standard-Zahlungsbedingungen (Englisch)', werte, fehler, erstes, rows=2, required=true, hilfe='Pflicht. Ohne englische Vorgabe lassen sich keine englischen Belege anlegen.') }}
+    </div>
+    <button type="submit" class="btn-primary">FIRMENDATEN SPEICHERN</button>
+</form>
+
+{% with execute_url='/settings/firma', haupt_form='settings-firma' %}
+{% include "partials/ust_id_vies_dialog.html" %}
+{% endwith %}

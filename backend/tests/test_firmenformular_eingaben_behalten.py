@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from app.models.company import Company
 from tests.factories import orm_customer
-from tests.helpers.kundenmaske_html import (
+from tests.helpers.formular_html import (
     assert_feldfehler,
     input_value,
     selected,

@@ -7,7 +7,7 @@ Kontextvariablen. Bei Fehler: Kunde unmodifiziert und DB unveraendert.
 from __future__ import annotations
 
 from tests.factories import orm_customer
-from tests.helpers.kundenmaske_html import (
+from tests.helpers.formular_html import (
     assert_eingaben_im_html,
     assert_feldfehler,
     assert_kunde_unveraendert,

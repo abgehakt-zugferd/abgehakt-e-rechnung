@@ -8,6 +8,8 @@ from app.services import empfaenger
 from app.services import ust_id_maske
 from app.services.adresse import bereinige_adresszeile2
 from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
+from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
+from app.services.formularfehler import fehler_ordnen
 from app.services.steuerstatus import (
     UST_STATUS_UNGEKLAERT,
     steuerfelder_uebernehmen,
@@ -238,15 +240,8 @@ def eingaben_pruefen(
         vorgaben["auftrag_steuer"], vorgaben["belegsprache_vorgabe"],
     ))
     # Eine Quelle fuer die Anzeige-Reihenfolge, unabhaengig von der Sammelreihenfolge.
-    geordnet = {name: fehler[name] for name in FELD_REIHENFOLGE if name in fehler}
-    for name, msg in fehler.items():
-        if name not in geordnet:
-            geordnet[name] = msg
-    return geordnet
+    return fehler_ordnen(fehler, FELD_REIHENFOLGE)
 
 
 def erstes_fehlerfeld(fehler: dict[str, str]) -> str | None:
-    for name in FELD_REIHENFOLGE:
-        if name in fehler:
-            return name
-    return next(iter(fehler), None)
+    return _erstes_fehlerfeld(fehler, FELD_REIHENFOLGE)

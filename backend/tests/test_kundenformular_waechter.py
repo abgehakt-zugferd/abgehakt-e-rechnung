@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 _VORLAGEN = Path(__file__).resolve().parents[1] / "app" / "templates"
-_FELD_PARTIAL = _VORLAGEN / "partials" / "kunden_formular_feld.html"
+_FELD_PARTIAL = _VORLAGEN / "partials" / "formular_feld.html"
 _JINJA_KOMMENTAR = re.compile(r"\{#.*?#\}", re.S)
 
 
@@ -17,7 +17,7 @@ def test_aria_invalid_nur_im_feld_partial():
         ohne_kommentar = _JINJA_KOMMENTAR.sub("", roh)
         if "aria-invalid" in ohne_kommentar:
             treffer.append(pfad.relative_to(_VORLAGEN).as_posix())
-    assert treffer == ["partials/kunden_formular_feld.html"], treffer
+    assert treffer == ["partials/formular_feld.html"], treffer
     assert _FELD_PARTIAL.is_file()
 
 

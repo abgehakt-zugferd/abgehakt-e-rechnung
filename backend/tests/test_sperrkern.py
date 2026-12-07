@@ -277,7 +277,7 @@ def test_anlage_aus_gestellter_aufstellung_herausloesen_abgewiesen(pg_session):
     a.anlagen.remove(anlage)
     with pytest.raises(
         AufstellungStateError,
-        match=r"Anlagen dürfen nicht gelöscht werden|unveränderlich \(GoBD\)",
+        match=r"unveränderlich \(GoBD\)",
     ):
         pg_session.commit()
     pg_session.rollback()

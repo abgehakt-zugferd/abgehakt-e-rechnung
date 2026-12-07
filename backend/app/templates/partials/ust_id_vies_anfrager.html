@@ -1,0 +1,4 @@
+{# Eine Quelle fuer die Anfrager-Zeile in Dialog und Consent-Seite. #}
+{% if requester_vat %}
+<li>Eigene USt-IdNr. als Anfragender: <span class="font-mono">{{ requester_vat }}</span></li>
+{% endif %}

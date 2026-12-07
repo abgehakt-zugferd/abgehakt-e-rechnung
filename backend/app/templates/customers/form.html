@@ -5,7 +5,7 @@
 {% set fehler = fehler if fehler is defined else {} %}
 {% set erstes = erstes_fehlerfeld if erstes_fehlerfeld is defined else None %}
 {% set suggested_number = suggested_number if suggested_number is defined else '' %}
-{% import "partials/kunden_formular_feld.html" as feld %}
+{% import "partials/formular_feld.html" as feld %}
 {% import "partials/land_auswahl.html" as land_auswahl %}
 <div style="max-width:680px;">
     <div class="flex items-center gap-3 mb-6">
@@ -17,16 +17,8 @@
         <h1>{% if customer %}KUNDE BEARBEITEN{% else %}NEUER KUNDE{% endif %}</h1>
     </div>
 
-    {% if fehler %}
-    <div role="alert" style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
-        <p style="margin-bottom:8px;">Bitte die markierten Felder prüfen:</p>
-        <ul style="margin:0; padding-left:1.2em;">
-            {% for name, msg in fehler.items() %}
-            <li><a href="#{{ name }}" style="color:var(--pink);">{{ msg }}</a></li>
-            {% endfor %}
-        </ul>
-    </div>
-    {% elif error %}
+    {% include "partials/formular_fehler_zusammenfassung.html" %}
+    {% if not fehler and error %}
     <div style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
         ✗ {{ error }}
     </div>
