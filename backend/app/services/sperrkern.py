@@ -59,8 +59,15 @@ def beteiligte_status(
     pid = getattr(kind, fk_attr)
     neue_ids = {p.id for p in neue if p.id is not None}
 
+    # Geladener Parent (Ziel): COMMITTETER Status aus der DB, nicht der im
+    # Speicher. Wird der Beleg im selben Flush finalisiert (draft -> issued),
+    # gehoeren Positionsaenderungen noch zur Erstellung; der Speicher zeigte
+    # schon den neuen Status und sperrte faelschlich (Storno finalisieren).
     if parent is not None and parent not in neue:
-        statuses.add(parent.status)
+        pid_ziel = getattr(parent, "id", None)
+        st = _status_in_db(session, model, pid_ziel) if pid_ziel is not None else None
+        if st is not None:
+            statuses.add(st)
 
     if pid is not None and pid not in neue_ids:
         st = _status_in_db(session, model, pid)
