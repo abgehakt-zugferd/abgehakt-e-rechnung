@@ -55,3 +55,22 @@ def test_beleg_guards_ohne_doppel_der_kernregeln():
         "Beleg-Kernregeln gehoeren in den Sperrkern (eine Implementierung): "
         + ", ".join(funde)
     )
+
+
+def test_beteiligte_status_nur_im_beleg_kern():
+    """beteiligte_status( nur Definition in sperrkern.py und Aufruf in sperrkern_beleg.py."""
+    funde: list[str] = []
+    for pfad in sorted(SERVICES.glob("*.py")):
+        for nr, zeile in enumerate(pfad.read_text(encoding="utf-8").splitlines(), start=1):
+            code = zeile.split("#", 1)[0]
+            if "beteiligte_status(" not in code:
+                continue
+            if pfad.name == "sperrkern.py" and code.lstrip().startswith("def "):
+                continue
+            if pfad.name == "sperrkern_beleg.py":
+                continue
+            funde.append(f"{pfad.name}:{nr}")
+    assert not funde, (
+        "beteiligte_status gehoert in den Beleg-Kern (eine Kind-Pruefung): "
+        + ", ".join(funde)
+    )
