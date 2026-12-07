@@ -19,7 +19,7 @@ MUSS vor register_audit_listeners() registriert werden (analog booking_guard):
 wirft der Guard erst nach dem Audit-before_flush, blieben dessen Pending-Einträge
 in session.info liegen und würden als Geister-Audit-Zeilen geschrieben.
 """
-from sqlalchemy import event, select
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
@@ -121,10 +121,7 @@ def _pruefe_bezahlt_am(session, obj, old_status, status_hist) -> None:
     ba_hist = get_history(obj, "bezahlt_am")
     if not ba_hist.has_changes():
         return
-    old_ba = ba_hist.deleted[0] if ba_hist.deleted else session.execute(
-        select(Invoice.__table__.c.bezahlt_am)
-        .where(Invoice.__table__.c.id == obj.id)
-    ).scalar()
+    old_ba = sperrkern.vorwert(session, obj, "bezahlt_am", Invoice)
     new_ba = ba_hist.added[0] if ba_hist.added else None
     korrektur = (
         old_ba is not None and new_ba is not None

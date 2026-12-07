@@ -9,30 +9,34 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
 
-def _status_in_db(session: Session, model, beleg_id) -> str | None:
-    """Status eines Belegs aus der Datenbank (eine Stelle fuer alle Lookups)."""
+def _wert_in_db(session: Session, model, beleg_id, spalte: str):
+    """Eine Spalte eines Belegs aus der Datenbank (eine Stelle fuer alle Lookups)."""
     return session.execute(
-        select(model.__table__.c.status).where(model.__table__.c.id == beleg_id)
+        select(getattr(model.__table__.c, spalte)).where(model.__table__.c.id == beleg_id)
     ).scalar()
+
+
+def vorwert(session: Session, obj, attr: str, model):
+    """Vorwert aus History-`deleted`, sonst aus der DB (Stand vor diesem Flush)."""
+    hist = get_history(obj, attr)
+    if hist.deleted:
+        return hist.deleted[0]
+    return _wert_in_db(session, model, obj.id, attr)
 
 
 def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnung: str) -> str:
     """Status VOR dem Flush ermitteln (robust gegen (un)geladene Attribute)."""
     hist = get_history(obj, "status")
-    if hist.deleted:
-        return hist.deleted[0]
     if not hist.has_changes():
         return obj.status
-    # Status geändert, aber kein Vorwert in der History (Attribut war nie geladen)
-    # → aus der DB nachladen; fail-closed, wenn das nicht gelingt.
-    prev = _status_in_db(session, model, obj.id)
+    # Status geändert: Vorwert aus History oder DB; fail-closed, wenn das nicht gelingt.
+    prev = vorwert(session, obj, "status", model)
     if prev is None:
         raise error_cls(
             f"Vorheriger Status von {belegbezeichnung} {obj.id} konnte nicht ermittelt "
             "werden — Flush abgebrochen (GoBD-Guard)."
         )
     return prev
-
 
 def beteiligte_status(
     session: Session,
@@ -59,18 +63,21 @@ def beteiligte_status(
     pid = getattr(kind, fk_attr)
     neue_ids = {p.id for p in neue if p.id is not None}
 
-    # Geladener Parent (Ziel): COMMITTETER Status aus der DB, nicht der im
-    # Speicher. Wird der Beleg im selben Flush finalisiert (draft -> issued),
-    # gehoeren Positionsaenderungen noch zur Erstellung; der Speicher zeigte
-    # schon den neuen Status und sperrte faelschlich (Storno finalisieren).
+    # Geladener Parent (Ziel): Status aus dem Stand vor diesem Flush, nicht
+    # der im Speicher. Wird der Beleg im selben Flush finalisiert (draft ->
+    # issued), gehoeren Positionsaenderungen noch zur Erstellung; der Speicher
+    # zeigte schon den neuen Status und sperrte faelschlich (Storno finalisieren).
     if parent is not None and parent not in neue:
         pid_ziel = getattr(parent, "id", None)
-        st = _status_in_db(session, model, pid_ziel) if pid_ziel is not None else None
+        st = (
+            _wert_in_db(session, model, pid_ziel, "status")
+            if pid_ziel is not None else None
+        )
         if st is not None:
             statuses.add(st)
 
     if pid is not None and pid not in neue_ids:
-        st = _status_in_db(session, model, pid)
+        st = _wert_in_db(session, model, pid, "status")
         if st is not None:
             statuses.add(st)
 
@@ -104,10 +111,7 @@ def pruefe_forward_only(
     hist = get_history(obj, attr)
     if not hist.has_changes():
         return
-    alt = hist.deleted[0] if hist.deleted else session.execute(
-        select(getattr(model.__table__.c, attr))
-        .where(model.__table__.c.id == obj.id)
-    ).scalar()
+    alt = vorwert(session, obj, attr, model)
     neu = hist.added[0] if hist.added else None
     if alt is not None and neu != alt:
         raise error_cls(
