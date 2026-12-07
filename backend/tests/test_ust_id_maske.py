@@ -122,3 +122,61 @@ def test_meldung_beim_oeffnen_none():
 
     assert ust_id_maske.meldung_beim_oeffnen(None) == (None, None)
     assert ust_id_maske.meldung_beim_oeffnen("") == (None, None)
+
+
+def _vies_eintrag(vat_id=None, name="Probe Kunde GmbH"):
+    e = _eintrag(vat_id)
+    e.name = name
+    return e
+
+
+def _vies_ergebnis(**over):
+    from app.services.ust_id_pruefung import UstIdPruefungErgebnis
+
+    werte = dict(
+        verfuegbar=True,
+        gueltig=True,
+        registrierter_name="Probe Kunde GmbH",
+        registrierte_adresse=None,
+        name_abgleich="stimmt",
+        fehlercode=None,
+        geprueft_am=datetime(2024, 7, 1, tzinfo=timezone.utc),
+    )
+    werte.update(over)
+    return UstIdPruefungErgebnis(**werte)
+
+
+def test_vies_pruefen_ohne_vat_id_meldet_ohne_abfrage():
+    from app.services import ust_id_maske
+
+    e = _vies_eintrag(None)
+    vorher = _snapshot(e)
+    aufgerufen = []
+
+    def abfrage(*a, **k):
+        aufgerufen.append((a, k))
+        raise AssertionError("abfrage darf ohne vat_id nicht laufen")
+
+    meldung = ust_id_maske.vies_pruefen(e, "DE987654321", abfrage=abfrage)
+    assert meldung == "Keine USt-IdNr. zum Pruefen."
+    assert aufgerufen == []
+    assert _snapshot(e) == vorher
+
+
+def test_vies_pruefen_mit_vat_id_ruft_abfrage_und_speichert():
+    from app.services import ust_id_maske
+
+    e = _vies_eintrag(GUELTIG)
+    ergebnis = _vies_ergebnis()
+    empfangen = []
+
+    def abfrage(vat_id, name, anfrager):
+        empfangen.append((vat_id, name, anfrager))
+        return ergebnis
+
+    assert ust_id_maske.vies_pruefen(e, "DE987654321", abfrage=abfrage) is None
+    assert empfangen == [(GUELTIG, "Probe Kunde GmbH", "DE987654321")]
+    assert e.vat_id_checked_at == ergebnis.geprueft_am
+    assert e.vat_id_check_valid is True
+    assert e.vat_id_vies_name == "Probe Kunde GmbH"
+    assert e.vat_id_name_match == "stimmt"

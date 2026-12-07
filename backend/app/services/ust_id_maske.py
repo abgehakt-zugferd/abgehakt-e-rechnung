@@ -5,6 +5,8 @@ from app.services.ust_id_muster import pruefe_ust_id_landesformat
 from app.services.ust_id_pruefung import (
     normalisiere_ust_id,
     pruefe_ust_id_format,
+    pruefe_ust_id_vies,
+    speichern,
     zuruecksetzen,
 )
 
@@ -41,3 +43,14 @@ def meldung_beim_oeffnen(vat_id: str | None) -> tuple[str | None, str | None]:
     if grob:
         return grob, None
     return None, pruefe_ust_id_landesformat(vat_id)
+
+
+def vies_pruefen(eintrag, anfrager_ust_id: str | None = None, abfrage=None) -> str | None:
+    """VIES-Abfrage fuer einen gespeicherten Eintrag. Meldung oder None.
+    Speichert das Ergebnis am Eintrag; committet nicht."""
+    if not eintrag.vat_id:
+        return "Keine USt-IdNr. zum Pruefen."
+    abfrage = abfrage or pruefe_ust_id_vies
+    ergebnis = abfrage(eintrag.vat_id, eintrag.name, anfrager_ust_id)
+    speichern(eintrag, ergebnis)
+    return None

@@ -11,10 +11,6 @@ from app.routers.settings_zeilen import get_or_create_app_config, get_or_create_
 from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
 from app.services.invoice_number import pruefe_praefix
 from app.services import ust_id_maske
-from app.services.ust_id_pruefung import (
-    pruefe_ust_id_vies,
-    speichern as ust_speichern,
-)
 from app.services.adresse import bereinige_adresszeile2
 from app.services.ersteinrichtung import einrichtung_nachziehen
 from app.services.pflichtangaben import RECHTSFORMEN, pflichtangaben
@@ -184,10 +180,9 @@ def save_company(
 
 def _vies_nach_speichern(request, db, company):
     """Erst nach erfolgreichem Speichern und bestaetigter Einwilligung (#274)."""
-    if not company.vat_id:
-        return settings_page(request, db, saved=True, error="Keine USt-IdNr. zum Pruefen.")
-    ergebnis = pruefe_ust_id_vies(company.vat_id, company.name)
-    ust_speichern(company, ergebnis)
+    meldung = ust_id_maske.vies_pruefen(company)
+    if meldung:
+        return settings_page(request, db, saved=True, error=meldung)
     db.commit()
     return RedirectResponse(url="/settings", status_code=303)
 

@@ -78,7 +78,7 @@ def test_vies_button_ist_kein_form_submit(client, pg_session):
 
 def test_speichern_ruft_vies_nicht_auf(client, pg_session, monkeypatch):
     monkeypatch.setattr(
-        "app.routers.customers.pruefe_ust_id_vies",
+        "app.services.ust_id_maske.pruefe_ust_id_vies",
         lambda *a, **k: pytest.fail("Speichern darf VIES nicht aufrufen"),
     )
     r = client.post(
