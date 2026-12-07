@@ -1,0 +1,39 @@
+{# Feld mit optionalem Fehler (323-1a): id, aria-invalid, aria-describedby, autofocus. #}
+{% macro fehler_attribute(name, fehler, erstes) -%}
+id="{{ name }}"{% if fehler.get(name) %} aria-invalid="true" aria-describedby="{{ name }}-fehler"{% endif %}{% if erstes == name %} autofocus{% endif %}
+{%- endmacro %}
+
+{% macro text(
+  name, label, werte, fehler, erstes,
+  required=false, typ="text", klasse="input", placeholder=None, hilfe=None,
+  multiple=false
+) %}
+<div>
+    <label class="label" for="{{ name }}">{{ label|safe }}{% if required %} *{% endif %}</label>
+    <input type="{{ typ }}" name="{{ name }}"
+           value="{{ werte.get(name, '') or '' }}"
+           class="{{ klasse }}"
+           {{ fehler_attribute(name, fehler, erstes) }}
+           {% if required %}required{% endif %}
+           {% if multiple %}multiple{% endif %}
+           {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}>
+    {{ fehlerzeile(name, fehler) }}
+    {% if hilfe %}<p class="hilfe" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro area(name, label, werte, fehler, erstes, rows=3, placeholder=None, hilfe=None) %}
+<div>
+    <label class="label" for="{{ name }}">{{ label }}</label>
+    <textarea name="{{ name }}" rows="{{ rows }}" class="input"
+              {{ fehler_attribute(name, fehler, erstes) }}
+              {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}>{{ werte.get(name, '') or '' }}</textarea>
+    {{ fehlerzeile(name, fehler) }}
+    {% if hilfe %}<p class="hilfe" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro fehlerzeile(name, fehler) %}
+{% set msg = fehler.get(name) %}
+{% if msg %}<p id="{{ name }}-fehler" style="margin-top:6px; color:var(--pink); font-family:'VT323',monospace; font-size:var(--fs-gross);">{{ msg }}</p>{% endif %}
+{% endmacro %}

@@ -2,7 +2,7 @@
   Landesauswahl fuer alle Formulare mit Landfeld (#75, #81).
 
   Die Listen kommen aus den Jinja-Globals LAENDER / ISO_LAENDER
-  (app/laender.py), die jeder Router mit Landfeld einzeln registriert —
+  (app/laender.py), die jeder Router mit Landfeld einzeln registriert -
   jeder Router haelt in diesem Projekt sein eigenes Jinja-Environment
   (dieselbe Lage wie bei branding/darstellung). Fehlt die Registrierung,
   faellt das nicht beim Start auf, sondern erst beim Aufruf der Seite.
@@ -13,11 +13,14 @@
   Pflege; ein Pflichtparameter an jedem Aufruf wuerde das Kundenformular
   aendern, obwohl sich dort nichts aendert.
 
+  Parameter `attrs`: fertige HTML-Attribute (id, aria-*, autofocus) aus dem
+  Kundenfeld-Makro fehler_attribute. settings/ und setup/ lassen attrs weg.
+
   Wache: tests/test_laender.py
 #}
-{% macro land_auswahl(name, gewaehlt, liste=LAENDER) %}
+{% macro land_auswahl(name, gewaehlt, liste=LAENDER, attrs='') %}
 {% set bekannte_codes = liste | map(attribute=0) | list %}
-<select name="{{ name }}" class="input">
+<select name="{{ name }}" class="input" {{ attrs }}>
     {% for code, bezeichnung in liste %}
     <option value="{{ code }}" {% if gewaehlt == code %}selected{% endif %}>{{ bezeichnung }} ({{ code }})</option>
     {% endfor %}
