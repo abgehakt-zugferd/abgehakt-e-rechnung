@@ -154,7 +154,10 @@ class Aufstellung(Base):
     customer: Mapped["Customer"] = relationship("Customer")  # noqa: F821
     # KEIN delete-cascade: Anlagen sind Nachweise, ihre Zeile zu entfernen
     # waere Loeschen von Belegbestandteilen — verboten (Trigger und Guard).
+    # back_populates: sonst setzt Parent-append/extend am Kind weder Beziehung
+    # noch FK vor dem Flush, und der GoBD-Guard sieht den Parent nicht (D-3).
     anlagen: Mapped[list["AufstellungAnlage"]] = relationship(
+        back_populates="aufstellung",
         order_by="AufstellungAnlage.quelle",
     )
 
