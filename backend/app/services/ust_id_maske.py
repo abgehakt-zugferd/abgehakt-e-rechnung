@@ -16,6 +16,10 @@ def _normalisiert(roh: str | None) -> str | None:
     return normalisiere_ust_id(roh) if (roh or "").strip() else None
 
 
+def _geaendert(eintrag, neu: str | None) -> bool:
+    return neu != eintrag.vat_id
+
+
 def pruefen(eintrag, roh: str | None) -> str | None:
     """Nebenwirkungsfreie Pruefung. Fehlermeldung oder None."""
     neu = _normalisiert(roh)
@@ -24,10 +28,9 @@ def pruefen(eintrag, roh: str | None) -> str | None:
     fmt = pruefe_ust_id_format(neu)
     if fmt:
         return fmt
-    alt = eintrag.vat_id
     # Landesformat nur bei Aenderung: sonst blockiert eine alte, falsch
     # geschriebene Bestandsnummer jede reine Adressaenderung (#314).
-    if neu != alt:
+    if _geaendert(eintrag, neu):
         return pruefe_ust_id_landesformat(neu)
     return None
 
@@ -42,8 +45,7 @@ def uebernehmen(eintrag, roh: str | None) -> str | None:
         zuruecksetzen(eintrag)
         eintrag.vat_id = None
         return None
-    alt = eintrag.vat_id
-    if neu != alt:
+    if _geaendert(eintrag, neu):
         zuruecksetzen(eintrag)
     eintrag.vat_id = neu
     return None

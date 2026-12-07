@@ -202,6 +202,11 @@ def werte_aus_kunde(customer: Customer) -> dict:
     )
 
 
+def kundennummer_belegt_fehler(number: str) -> dict[str, str]:
+    """Die eine Meldung fuer Vorab-Pruefung und IntegrityError-Wettlauf."""
+    return {"customer_number": f"Kundennummer bereits vergeben: {number}"}
+
+
 def eingaben_pruefen(
     *,
     number: str,
@@ -215,7 +220,7 @@ def eingaben_pruefen(
     """Sammelt alle Feldfehler; leeres dict heisst speicherbereit."""
     fehler: dict[str, str] = {}
     if nummer_belegt:
-        fehler["customer_number"] = f"Kundennummer bereits vergeben: {number}"
+        fehler.update(kundennummer_belegt_fehler(number))
     land_fehler = _land_pruefen(stamm["country"])
     if land_fehler:
         fehler["country"] = land_fehler
@@ -232,7 +237,12 @@ def eingaben_pruefen(
     fehler.update(vorgaben_pruefen(
         vorgaben["auftrag_steuer"], vorgaben["belegsprache_vorgabe"],
     ))
-    return fehler
+    # Eine Quelle fuer die Anzeige-Reihenfolge, unabhaengig von der Sammelreihenfolge.
+    geordnet = {name: fehler[name] for name in FELD_REIHENFOLGE if name in fehler}
+    for name, msg in fehler.items():
+        if name not in geordnet:
+            geordnet[name] = msg
+    return geordnet
 
 
 def erstes_fehlerfeld(fehler: dict[str, str]) -> str | None:

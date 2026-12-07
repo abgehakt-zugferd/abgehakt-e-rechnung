@@ -80,10 +80,8 @@
                 <label class="label" for="country">Land</label>
                 {% set sel_country = werte.get('country') or 'DE' %}
                 {{ land_auswahl.land_auswahl(
-                    'country', sel_country, id='country',
-                    aria_invalid=fehler.get('country') is not none,
-                    aria_describedby='country-fehler' if fehler.get('country') else none,
-                    autofocus=(erstes == 'country')
+                    'country', sel_country,
+                    attrs=feld.fehler_attribute('country', fehler, erstes)
                 ) }}
                 {{ feld.fehlerzeile('country', fehler) }}
             </div>
@@ -161,21 +159,15 @@
                 und EPC-QR auf dem PDF. Bei normalen Rechnungen zahlt der Kunde an Ihre Firmen-IBAN
                 (Einstellungen).
             </p>
-            <div>
-                <label class="label" for="bank_iban">
-                    IBAN
-                    <span x-show="gutschrift" x-cloak> (empfohlen)</span>
-                </label>
-                {% set msg = fehler.get('bank_iban') %}
-                <input type="text" id="bank_iban" name="bank_iban" value="{{ werte.get('bank_iban', '') or '' }}"
-                       placeholder="DE00 1234 5678..." class="input font-mono"
-                       {% if msg %}aria-invalid="true" aria-describedby="bank_iban-fehler"{% endif %}
-                       {% if erstes == 'bank_iban' %}autofocus{% endif %}>
-                {{ feld.fehlerzeile('bank_iban', fehler) }}
-                <p class="hilfe" x-show="gutschrift" x-cloak style="margin-top:6px;">
-                    Ohne IBAN bekommt die Honorargutschrift keinen QR-Code zum Überweisen.
-                </p>
-            </div>
+            {{ feld.text(
+                'bank_iban',
+                'IBAN <span x-show="gutschrift" x-cloak> (empfohlen)</span>',
+                werte, fehler, erstes,
+                klasse='input font-mono', placeholder='DE00 1234 5678...'
+            ) }}
+            <p class="hilfe" x-show="gutschrift" x-cloak style="margin-top:6px;">
+                Ohne IBAN bekommt die Honorargutschrift keinen QR-Code zum Überweisen.
+            </p>
             <div class="grid grid-cols-2 gap-4">
                 {{ feld.text('bank_bic', 'BIC', werte, fehler, erstes, klasse='input font-mono', placeholder='COBADEFFXXX') }}
                 {{ feld.text('bank_name', 'Bank', werte, fehler, erstes) }}
@@ -192,10 +184,8 @@
             <div>
                 <label class="label" for="auftrag_steuer">Steuervorgabe für Rechnungsaufträge</label>
                 {% set steuer = werte.get('auftrag_steuer') or '' %}
-                {% set msg = fehler.get('auftrag_steuer') %}
-                <select id="auftrag_steuer" name="auftrag_steuer" class="input"
-                        {% if msg %}aria-invalid="true" aria-describedby="auftrag_steuer-fehler"{% endif %}
-                        {% if erstes == 'auftrag_steuer' %}autofocus{% endif %}>
+                <select name="auftrag_steuer" class="input"
+                        {{ feld.fehler_attribute('auftrag_steuer', fehler, erstes) }}>
                     <option value="" {% if not steuer %}selected{% endif %}>Keine Vorgabe</option>
                     <option value="AE" {% if steuer == 'AE' %}selected{% endif %}>AE – Steuerschuldnerschaft des Leistungsempfängers</option>
                 </select>
@@ -211,10 +201,8 @@
             <div>
                 <label class="label" for="belegsprache_vorgabe">Belegsprache</label>
                 {% set sprache = werte.get('belegsprache_vorgabe') or '' %}
-                {% set msg = fehler.get('belegsprache_vorgabe') %}
-                <select id="belegsprache_vorgabe" name="belegsprache_vorgabe" class="input"
-                        {% if msg %}aria-invalid="true" aria-describedby="belegsprache_vorgabe-fehler"{% endif %}
-                        {% if erstes == 'belegsprache_vorgabe' %}autofocus{% endif %}>
+                <select name="belegsprache_vorgabe" class="input"
+                        {{ feld.fehler_attribute('belegsprache_vorgabe', fehler, erstes) }}>
                     <option value="" {% if not sprache %}selected{% endif %}>Keine Vorgabe (wie im Rechnungsformular gewählt)</option>
                     <option value="de" {% if sprache == 'de' %}selected{% endif %}>Deutsch</option>
                     <option value="en" {% if sprache == 'en' %}selected{% endif %}>Englisch</option>

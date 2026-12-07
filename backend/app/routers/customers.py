@@ -27,10 +27,13 @@ _SPEICHER_OK = "/customers?gespeichert=1"
 
 
 def _render_form(
-    request: Request, customer, suggested_number: str, werte: dict,
+    request: Request, db: Session, customer, suggested_number: str, werte: dict,
     *, fehler: dict | None = None, error: str | None = None,
-    company_vat_id: str | None = None, hinweis: str | None = None,
+    hinweis: str | None = None,
 ):
+    # Firmen-USt-IdNr. hier lesen: GET und POST-Fehler brauchen denselben
+    # VIES-Anfrager; Aufrufer sollen ihn nicht einzeln durchreichen (#325-1).
+    company = _get_company(db)
     fehler = fehler or {}
     return templates.TemplateResponse(request, "customers/form.html", {
         "customer": customer,
@@ -39,7 +42,7 @@ def _render_form(
         "fehler": fehler,
         "erstes_fehlerfeld": kform.erstes_fehlerfeld(fehler),
         "error": error,
-        "company_vat_id": company_vat_id,
+        "company_vat_id": company.vat_id if company else None,
         "hinweis": hinweis,
     })
 
@@ -101,7 +104,7 @@ def list_customers(
     customers = query.order_by(Customer.name).all()
     return templates.TemplateResponse(request, "customers/list.html", {
         "customers": customers, "q": q,
-        "gespeichert": gespeichert in ("1", "true", "ja"),
+        "gespeichert": gespeichert == "1",
     })
 
 
@@ -109,7 +112,7 @@ def list_customers(
 def new_customer_form(request: Request, db: Session = Depends(get_db)):
     nummer = next_customer_number(db)
     response = _render_form(
-        request, None, nummer, {"customer_number": nummer},
+        request, db, None, nummer, {"customer_number": nummer},
     )
     # Ohne `no-store` liefert der Zurück-Button das gefüllte Formular aus dem Cache, und
     # erneutes Speichern legt einen ZWEITEN Kunden an. Den bfcache-Pfad ohne Serverfrage
@@ -125,9 +128,10 @@ def _kunde_anlegen(request, db, *, number, werte, bank, stamm, steuer, vorgaben,
         vat_id=vat_id, eintrag=Customer(), nummer_belegt=_number_taken(db, number),
     )
     if fehler:
-        return _render_form(request, None, number, werte, fehler=fehler)
+        return _render_form(request, db, None, number, werte, fehler=fehler)
     customer = Customer()
     # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
+    # Rueckgabe verworfen: eingaben_pruefen hat dieselbe Pruefung schon bestanden.
     ust_id_maske.uebernehmen(customer, vat_id)
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
@@ -139,8 +143,8 @@ def _kunde_anlegen(request, db, *, number, werte, bank, stamm, steuer, vorgaben,
     except IntegrityError:
         db.rollback()
         return _render_form(
-            request, None, number, werte,
-            error=f"Kundennummer bereits vergeben: {number}",
+            request, db, None, number, werte,
+            fehler=kform.kundennummer_belegt_fehler(number),
         )
     return RedirectResponse(url=_SPEICHER_OK, status_code=303)
 
@@ -184,16 +188,14 @@ def edit_customer_form(customer_id: uuid.UUID, request: Request, db: Session = D
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(404, "Kunde nicht gefunden")
-    company = _get_company(db)
     error = vies_error.strip() or None
     hinweis = None
     if not error:
+        # Bestandshinweis nur beim GET: auf der Fehlerseite zaehlt die Eingabe.
         error, hinweis = ust_id_maske.meldung_beim_oeffnen(customer.vat_id)
     return _render_form(
-        request, customer, "", kform.werte_aus_kunde(customer),
-        error=error,
-        company_vat_id=company.vat_id if company else None,
-        hinweis=hinweis,
+        request, db, customer, "", kform.werte_aus_kunde(customer),
+        error=error, hinweis=hinweis,
     )
 
 
@@ -211,8 +213,9 @@ def _kunde_aktualisieren(
         vat_id=vat_id, eintrag=customer, nummer_belegt=nummer_belegt,
     )
     if fehler:
-        return _render_form(request, customer, "", werte, fehler=fehler)
+        return _render_form(request, db, customer, "", werte, fehler=fehler)
     # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
+    # Rueckgabe verworfen: eingaben_pruefen hat dieselbe Pruefung schon bestanden.
     ust_id_maske.uebernehmen(customer, vat_id)
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
@@ -224,8 +227,8 @@ def _kunde_aktualisieren(
         db.rollback()
         db.refresh(customer)
         return _render_form(
-            request, customer, "", werte,
-            error=f"Kundennummer bereits vergeben: {number}",
+            request, db, customer, "", werte,
+            fehler=kform.kundennummer_belegt_fehler(number),
         )
     if danach_vies:
         return _vies_nach_speichern(db, customer)
