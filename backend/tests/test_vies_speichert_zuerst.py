@@ -33,7 +33,9 @@ class ViesAttrappe:
         self.gueltig = gueltig
 
     def __call__(self, ust_id, trader_name, requester=None, **kw):
-        self.aufrufe.append((ust_id, trader_name))
+        # Der Anfrager gehoert zur Beobachtung: nur mit ihm liefert VIES die
+        # qualifizierte Bestaetigung (Nachweis steuerfreie EU-Lieferung, 324-1).
+        self.aufrufe.append((ust_id, trader_name, requester))
         return UstIdPruefungErgebnis(
             verfuegbar=True, gueltig=self.gueltig, registrierter_name="Test",
             registrierte_adresse=None, name_abgleich="stimmt", fehlercode=None,
@@ -91,7 +93,7 @@ def test_speichern_und_pruefen_speichert_ganzes_formular_dann_vies(
     assert k.vat_id == UST_DE_PROBE_2
     assert k.vat_id_checked_at is not None
     assert k.vat_id_check_valid is True
-    assert vies.aufrufe == [(UST_DE_PROBE_2, "Kunde GmbH")]
+    assert vies.aufrufe == [(UST_DE_PROBE_2, "Kunde GmbH", UST_DE_PROBE)]
 
 
 def test_ohne_einwilligung_nichts_gespeichert_keine_verbindung(
@@ -158,7 +160,7 @@ def test_firma_speichern_und_pruefen(client, pg_session, vies):
     assert f.address_line1 == "Neue Strasse 5"
     assert f.vat_id == UST_DE_PROBE_2
     assert f.vat_id_check_valid is True
-    assert vies.aufrufe == [(UST_DE_PROBE_2, "Eigene GmbH")]
+    assert vies.aufrufe == [(UST_DE_PROBE_2, "Eigene GmbH", None)]
 
 
 def test_firma_ohne_einwilligung_nichts_gespeichert(client, pg_session, vies):
@@ -193,6 +195,6 @@ def test_kunde_und_firma_pruefen_ueber_denselben_weg(client, pg_session, vies):
         "/settings/firma", data=_firmenformular(danach_vies="1", bestaetigt="1"),
     )
     assert vies.aufrufe == [
-        (UST_DE_PROBE_2, "Kunde GmbH"),
-        (UST_DE_PROBE_2, "Eigene GmbH"),
+        (UST_DE_PROBE_2, "Kunde GmbH", UST_DE_PROBE),
+        (UST_DE_PROBE_2, "Eigene GmbH", None),
     ]
