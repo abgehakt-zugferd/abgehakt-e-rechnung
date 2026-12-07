@@ -51,6 +51,7 @@ from app.services.sperrkern_beleg import (
     pruefe_dirty_belege,
     pruefe_hard_delete,
     pruefe_inhalt,
+    pruefe_kinder,
     pruefe_statusuebergang,
     register_beleg_guard,
 )
@@ -99,26 +100,13 @@ AUFSTELLUNG = Belegart(
 )
 
 
-def _guard_anlage(session: Session, anlage: AufstellungAnlage, neue: set) -> None:
-    """Anlagen: einer finalisierten Aufstellung unveraenderlich (Aendern,
-    Nachschieben); das Loeschen regelt Punkt 1 in _before_flush unbedingt."""
-    if sperrkern.beteiligte_status(
-        session, anlage, neue,
-        parent_attr="aufstellung", fk_attr="aufstellung_id", model=Aufstellung,
-    ) & FINALIZED:
-        raise AufstellungStateError(
-            "Anlagen einer gestellten oder stornierten Aufstellung sind "
-            "unveränderlich (GoBD) — Korrektur nur per Storno."
-        )
-
-
 def _before_flush(session: Session, flush_context, instances) -> None:
     for obj in set(session.new) | set(session.dirty):
         if isinstance(obj, Aufstellung):
             pruefe_storno(session, obj, AufstellungStateError)
         elif isinstance(obj, AufstellungAnlage):
             pruefe_storno_anlage(session, obj, AufstellungStateError)
-    neue = merke_neue(session, AUFSTELLUNG)
+    merke_neue(session, AUFSTELLUNG)
 
     # 1. Hard-Delete ist IMMER verboten (GoBD) — Aufstellungen wie Anlagen.
     pruefe_hard_delete(session, AUFSTELLUNG)
@@ -135,14 +123,15 @@ def _before_flush(session: Session, flush_context, instances) -> None:
 
     # 3. Anlagen: Ändern (dirty) und Nachschieben (new) bei finalisierter
     #    Aufstellung verboten; Löschen immer (siehe 1.).
-    for obj in session.dirty:
-        if isinstance(obj, AufstellungAnlage) and session.is_modified(
-            obj, include_collections=False
-        ):
-            _guard_anlage(session, obj, neue)
-    for obj in session.new:
-        if isinstance(obj, AufstellungAnlage):
-            _guard_anlage(session, obj, neue)
+    pruefe_kinder(
+        session, AUFSTELLUNG, AufstellungAnlage,
+        parent_attr="aufstellung", fk_attr="aufstellung_id",
+        meldung=(
+            "Anlagen einer gestellten oder stornierten Aufstellung sind "
+            "unveränderlich (GoBD) — Korrektur nur per Storno."
+        ),
+        auch_deleted=False,
+    )
 
 
 def _pruefe_aenderung(session, obj):

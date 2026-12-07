@@ -1,11 +1,11 @@
-"""Belegweite GoBD-Sperren: Inhalt, Statusuebergang, Hard-Delete, Listener.
+"""Belegweite GoBD-Sperren: Inhalt, Statusuebergang, Hard-Delete, Kinder, Listener.
 
-Eine Implementierung je Anforderung, parametrisiert ueber Belegart. Kind- und
-belegartspezifische Regeln (Positionen, Anlagen, bezahlt_am, Storno) bleiben
-in den Guards.
+Eine Implementierung je Anforderung, parametrisiert ueber Belegart.
+Belegartspezifische Regeln (bezahlt_am, Storno, unbedingtes Anlagen-Loeschverbot)
+bleiben in den Guards.
 
 Kein Re-Export aus sperrkern.py: dieses Modul importiert clear_new_this_txn
-von dort; ein Rueckimport in sperrkern waere ein Zirkel beim Laden.
+und beteiligte_status von dort; ein Rueckimport in sperrkern waere ein Zirkel.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
+from app.services import sperrkern
 from app.services.sperrkern import clear_new_this_txn
 
 
@@ -114,6 +115,44 @@ def pruefe_dirty_belege(
         if not session.is_modified(obj, include_collections=False):
             continue
         pruefe_aenderung(session, obj)
+
+
+def pruefe_kinder(
+    session: Session,
+    art: Belegart,
+    kind_model: type,
+    *,
+    parent_attr: str,
+    fk_attr: str,
+    meldung: str,
+    auch_deleted: bool = True,
+) -> None:
+    """Kinder finalisierter Belege: dirty/new; deleted nur wenn auch_deleted.
+
+    Anlagen: Loeschen ist IMMER verboten (Guard Punkt 1) — dort auch_deleted=False.
+    Positionen: Loeschen nur bei finalisiertem Parent verboten — Default True.
+    """
+    neue = session.info.get(art.new_key, set())
+
+    def _sperre(kind) -> None:
+        if sperrkern.beteiligte_status(
+            session, kind, neue,
+            parent_attr=parent_attr, fk_attr=fk_attr, model=art.model,
+        ) & art.finalized:
+            raise art.error_cls(meldung)
+
+    for obj in session.dirty:
+        if isinstance(obj, kind_model) and session.is_modified(
+            obj, include_collections=False,
+        ):
+            _sperre(obj)
+    for obj in session.new:
+        if isinstance(obj, kind_model):
+            _sperre(obj)
+    if auch_deleted:
+        for obj in session.deleted:
+            if isinstance(obj, kind_model):
+                _sperre(obj)
 
 
 def register_beleg_guard(before_flush, new_key: str, state: dict) -> None:

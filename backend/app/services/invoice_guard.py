@@ -37,6 +37,7 @@ from app.services.sperrkern_beleg import (
     pruefe_dirty_belege,
     pruefe_hard_delete,
     pruefe_inhalt,
+    pruefe_kinder,
     pruefe_statusuebergang,
     register_beleg_guard,
 )
@@ -94,20 +95,6 @@ RECHNUNG = Belegart(
     new_key=_NEW_KEY,
     loesch_hinweis="Status 'cancelled' setzen oder Storno erzeugen.",
 )
-
-
-def _guard_item(session: Session, item: InvoiceItem, new_invoices: set) -> None:
-    """Positionen einer finalisierten Rechnung sind unveränderlich (GoBD) —
-    kein Ändern, Löschen, Nachschieben oder Umhängen (audit.py auditiert Items bewusst
-    nicht, daher ist der Guard hier die einzige Verteidigungslinie)."""
-    if sperrkern.beteiligte_status(
-        session, item, new_invoices,
-        parent_attr="invoice", fk_attr="invoice_id", model=Invoice,
-    ) & FINALIZED:
-        raise InvoiceStateError(
-            "Positionen einer finalisierten Rechnung sind unveränderlich (GoBD) — "
-            "Korrektur nur per Storno."
-        )
 
 
 def _pruefe_statusuebergang(session, obj, old_status, status_hist) -> None:
@@ -200,7 +187,7 @@ def _before_flush(session: Session, flush_context, instances) -> None:
     # 0. In dieser Transaktion neu erzeugte Rechnungen merken (als Objekte, damit
     #    ihre – erst beim Flush vergebene – UUID gelesen werden kann). Ihre Befüllung
     #    über mehrere Flushes hinweg ist Erstellung, kein nachträglicher Eingriff.
-    new_invoices = merke_neue(session, RECHNUNG)
+    merke_neue(session, RECHNUNG)
 
     # 1. Hard-Delete von Rechnungen ist IMMER verboten (GoBD, §14b UStG)
     pruefe_hard_delete(session, RECHNUNG)
@@ -210,15 +197,16 @@ def _before_flush(session: Session, flush_context, instances) -> None:
 
     # 3. Positionen finalisierter Rechnungen sind ebenfalls unveränderlich —
     #    Ändern (dirty), Löschen (deleted) und Nachschieben (new) sind verboten.
-    for obj in session.dirty:
-        if isinstance(obj, InvoiceItem) and session.is_modified(obj, include_collections=False):
-            _guard_item(session, obj, new_invoices)
-    for obj in session.deleted:
-        if isinstance(obj, InvoiceItem):
-            _guard_item(session, obj, new_invoices)
-    for obj in session.new:
-        if isinstance(obj, InvoiceItem):
-            _guard_item(session, obj, new_invoices)
+    #    (audit.py auditiert Items bewusst nicht, daher ist der Guard die einzige
+    #    Verteidigungslinie.)
+    pruefe_kinder(
+        session, RECHNUNG, InvoiceItem,
+        parent_attr="invoice", fk_attr="invoice_id",
+        meldung=(
+            "Positionen einer finalisierten Rechnung sind unveränderlich (GoBD) — "
+            "Korrektur nur per Storno."
+        ),
+    )
 
 
 def register_invoice_guard() -> None:
