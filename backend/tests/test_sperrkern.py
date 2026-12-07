@@ -20,7 +20,7 @@ register_aufstellung_guard()
 
 
 def _position_anhaengen(inv, weg: str):
-    """Eine neue Position an die Rechnung haengen — genau ein Weg je Aufruf."""
+    """Eine neue Position an die Rechnung haengen: genau ein Weg je Aufruf."""
     neu = _item(position=2, description="Angehaengt")
     if weg == "append":
         inv.items.append(neu)
@@ -60,7 +60,7 @@ def test_anlage_an_finalisierte_aufstellung_anhaengen_abgewiesen(pg_session, sta
     """Gegenstueck zur Rechnung: Kindseite (anlage.aufstellung = …). Heute schon gruen.
 
     append/extend ueber a.anlagen setzt am Kind weder Beziehung noch FK, weil die
-    Parent-relationship kein back_populates hat (aufstellung.py) — ausserhalb D-3.
+    Parent-relationship kein back_populates hat (aufstellung.py); ausserhalb D-3.
     """
     a = orm_aufstellung(
         status=status,

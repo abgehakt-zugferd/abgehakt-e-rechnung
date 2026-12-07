@@ -21,6 +21,7 @@ Klammern.
 
 ### Behoben
 
+- **Positionen ließen sich über die Datenbeziehung an eine gestellte Rechnung anhängen.** War der Parent schon geladen und die Fremdschlüssel-Spalte vor dem Speichern noch leer, griff die GoBD-Sperre nicht; über die Oberfläche war der Weg nicht erreichbar. Anhängen an issued, paid oder cancelled wird jetzt abgewiesen, Entwürfe bleiben frei.
 - **Rechnungsauftrag: Bearbeiten trägt keine Zahlungsfrist der Firma mehr ein (#206).** Das Bearbeiten-Formular füllte bei einem Auftragsentwurf ohne Zahlungshinweis des Kunden das leere Feld Zahlungsbedingungen mit der Firmenvorgabe; nach dem Speichern stand sie im Beleg, und die Sperre „Zahlungshinweis fehlt“ griff nicht mehr. Das Feld bleibt jetzt leer, und auch eine so übermittelte Firmenvorgabe wird nicht übernommen. Bereits gestellte Rechnungen bleiben unverändert; wer einen offenen Auftragsentwurf schon einmal gespeichert hat, sollte dessen Zahlungsbedingungen prüfen.
 - **Kundenmaske: abgelehnte USt-IdNr. bleibt im Feld stehen.** Wurde beim Bearbeiten eine neue USt-IdNr. abgelehnt, stand danach wieder die alte Nummer im Feld, und die Eingabe war weg. Jetzt bleibt die Eingabe zum Korrigieren stehen. Außerdem wird die Nummer geprüft, bevor andere Felder am Kunden gesetzt werden.
 - **Kundenmaske: Landesformat der Bestands-USt-IdNr. nur als Hinweis (#317).** Beim Bearbeiten steht ein unverändertes Landesformat-Problem nicht mehr im roten Fehlerfeld, sondern als gelber Hinweis; grobe Formatfehler und VIES-Meldungen bleiben rot.

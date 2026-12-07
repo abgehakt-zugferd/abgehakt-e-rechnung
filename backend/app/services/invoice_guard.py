@@ -31,6 +31,7 @@ from app.services.bezahlt_am import (
     absichern_bezahlt,
     parse_bezahlt_am,
 )
+from app.services import sperrkern
 from app.services.zahlungsdatum_durchlass import grund_fuer
 from app.zeit import heute
 
@@ -74,47 +75,6 @@ class InvoiceStateError(RuntimeError):
     """Verstoß gegen die GoBD-Unveränderlichkeit/Statusmaschine der Rechnungen."""
 
 
-def _resolve_old_status(session: Session, obj: Invoice) -> str:
-    """Status VOR dem Flush ermitteln (robust gegen (un)geladene Attribute)."""
-    hist = get_history(obj, "status")
-    if hist.deleted:
-        return hist.deleted[0]
-    if not hist.has_changes():
-        return obj.status
-    # Status geändert, aber kein Vorwert in der History (Attribut war nie geladen)
-    # → aus der DB nachladen; fail-closed, wenn das nicht gelingt.
-    prev = session.execute(
-        select(Invoice.__table__.c.status).where(Invoice.__table__.c.id == obj.id)
-    ).scalar()
-    if prev is None:
-        raise InvoiceStateError(
-            f"Vorheriger Status von Rechnung {obj.id} konnte nicht ermittelt werden — "
-            "Flush abgebrochen (GoBD-Guard)."
-        )
-    return prev
-
-
-def _parent_status(session: Session, item: InvoiceItem, new_invoices: set) -> str | None:
-    """Committeten Status der zugehörigen Rechnung ermitteln — oder None, wenn die
-    Position zu einer in DIESER Transaktion neu erzeugten Rechnung gehört (dann ist
-    ihre Anlage Teil der Erstellung und der Guard greift nicht)."""
-    # Bereits geladenes Relationship-Objekt (z. B. via `storno.items = [...]`) —
-    # ohne Lazy-Load. Gehört es zu einer neuen Rechnung → Erstellung, kein Eingriff.
-    parent = item.__dict__.get("invoice")
-    if parent is not None and parent in new_invoices:
-        return None
-    pid = item.invoice_id
-    if pid is None:
-        # FK noch nicht gesetzt (wird erst beim Flush aus dem Relationship befüllt).
-        # Ein Parent gäbe es nur als neues Objekt → oben bereits abgedeckt.
-        return None
-    if pid in {inv.id for inv in new_invoices if inv.id is not None}:
-        return None
-    return session.execute(
-        select(Invoice.__table__.c.status).where(Invoice.__table__.c.id == pid)
-    ).scalar()
-
-
 def _vorheriger_parent_status(session: Session, item: InvoiceItem) -> str | None:
     """Committeten Status der Rechnung, zu der die Position VOR dem Umhängen gehörte.
 
@@ -136,35 +96,147 @@ def _guard_item(session: Session, item: InvoiceItem, new_invoices: set) -> None:
     """Positionen einer finalisierten Rechnung sind unveränderlich (GoBD) —
     kein Ändern, Löschen, Nachschieben oder Umhängen (audit.py auditiert Items bewusst
     nicht, daher ist der Guard hier die einzige Verteidigungslinie)."""
-    if (
-        _parent_status(session, item, new_invoices) in FINALIZED
-        or _vorheriger_parent_status(session, item) in FINALIZED
-    ):
+    parent = sperrkern.parent_status(
+        session, item, new_invoices,
+        parent_attr="invoice", fk_attr="invoice_id", model=Invoice,
+    )
+    if parent in FINALIZED or _vorheriger_parent_status(session, item) in FINALIZED:
         raise InvoiceStateError(
             "Positionen einer finalisierten Rechnung sind unveränderlich (GoBD) — "
             "Korrektur nur per Storno."
         )
 
 
-def _pruefe_forward_only(session: Session, obj: Invoice, attr: str, label: str) -> None:
-    """Einmal setzen, nie ändern — das Muster der Versand-/Zustellvermerke.
-
-    Vorwert robust ermitteln — nach Commit ist das Attribut expired, die
-    History-`deleted` also leer; dann aus der DB nachladen (wie beim Status).
-    """
-    hist = get_history(obj, attr)
-    if not hist.has_changes():
+def _pruefe_statusuebergang(session, obj, old_status, status_hist) -> None:
+    if not status_hist.has_changes():
         return
-    alt = hist.deleted[0] if hist.deleted else session.execute(
-        select(getattr(Invoice.__table__.c, attr))
+    new_status = status_hist.added[0] if status_hist.added else None
+    if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
+        raise InvoiceStateError(
+            f"Illegaler Statusübergang {old_status!r} → {new_status!r}."
+        )
+    # Eine gestellte Gutschrift ist endgueltig (Issue #142): storniert,
+    # lebte das Original wieder auf und steckte fest. Die Route sagt
+    # vorher freundlich, was stattdessen zu tun ist (storno.pruefe_stornierbar).
+    if new_status == "cancelled" and ist_storno(obj.invoice_type):
+        raise InvoiceStateError(
+            "Eine gestellte Gutschrift ist endgueltig und laesst sich nicht "
+            "stornieren (#142). Korrektur ueber eine neue Rechnung zum Original."
+        )
+    # Bezahlt: Zahlungsdatum Pflicht; Gutschrift- und Datumsregel
+    # aus bezahlt_am.absichern_bezahlt (eine Quelle mit der Route, #174).
+    if new_status == "paid":
+        try:
+            absichern_bezahlt(session, obj, heute=heute())
+        except (BezahltTrotzGutschrift, BezahltAmFehler) as exc:
+            raise InvoiceStateError(str(exc)) from exc
+
+
+def _pruefe_bezahlt_am(session, obj, old_status, status_hist) -> None:
+    # Zahlungsdatum: nur mit issued → paid setzen, danach forward-only
+    # (Entscheidung 2026-09-30). In MUTABLE_AFTER_FINALIZE, damit das Setzen
+    # beim erlaubten Statuswechsel nicht an der allgemeinen Sperre scheitert.
+    ba_hist = get_history(obj, "bezahlt_am")
+    if not ba_hist.has_changes():
+        return
+    old_ba = ba_hist.deleted[0] if ba_hist.deleted else session.execute(
+        select(Invoice.__table__.c.bezahlt_am)
         .where(Invoice.__table__.c.id == obj.id)
     ).scalar()
-    neu = hist.added[0] if hist.added else None
-    if alt is not None and neu != alt:
+    new_ba = ba_hist.added[0] if ba_hist.added else None
+    korrektur = (
+        old_ba is not None and new_ba is not None
+        and obj.status == "paid" and not status_hist.has_changes()
+        and grund_fuer(session, obj.id) is not None
+    )
+    if korrektur:
+        # Der einzige Durchlass (#278): protokollierte Korrektur mit Grund.
+        # Dieselbe Datumsregel wie beim Setzen; die Gutschrift-Sperre
+        # gehoert zum Wechsel nach paid, nicht zur Korrektur.
+        try:
+            parse_bezahlt_am(new_ba.isoformat(), heute=heute(), invoice=obj)
+        except BezahltAmFehler as exc:
+            raise InvoiceStateError(str(exc)) from exc
+    elif old_ba is not None and new_ba != old_ba:
         raise InvoiceStateError(
-            f"{label} ist nach dem Setzen unveränderlich (GoBD) "
-            "— weder Löschen noch Umdatieren erlaubt."
+            "bezahlt_am (Zahlungsdatum) ist nach dem Setzen unveränderlich "
+            "(GoBD) — weder Löschen noch Umdatieren erlaubt."
         )
+    if old_ba is None and new_ba is not None:
+        new_status = (
+            status_hist.added[0]
+            if status_hist.has_changes() and status_hist.added
+            else None
+        )
+        if not (old_status == "issued" and new_status == "paid"):
+            raise InvoiceStateError(
+                "bezahlt_am darf nur beim Statuswechsel issued → paid gesetzt werden."
+            )
+
+
+def _pruefe_auftragsschluessel_und_inhalt(obj, old_status) -> None:
+    # Auftragsschluessel-Sperre (Festlegung 12): Nach dem Finalisieren darf
+    # auftragsschluessel_offen nur GELEERT werden (Wert → NULL). Setzen
+    # wuerde einen bereits freigegebenen Beleg wieder sperren — Verwerfen
+    # gibt es dann nicht mehr, der Schluessel bliebe fuer immer blockiert —,
+    # und Aendern wuerde einen zweiten Beleg zum selben Auftrag erlauben,
+    # nachdem der erste bereits gilt. Der Unique-Index schluege im zweiten
+    # Fall trotzdem zu, aber mit HTTP 500 statt einer Meldung. Vor dem
+    # Finalisieren bleibt alles erlaubt: Verwerfen und Zurueckholen
+    # brauchen freie Hand. (Wie bezahlt_am in MUTABLE_AFTER_FINALIZE, damit
+    # das Leeren — Storno-Finalisierung des Originals, manuelles Stornieren
+    # — nicht an der allgemeinen Sperre scheitert.)
+    ao_hist = get_history(obj, "auftragsschluessel_offen")
+    if ao_hist.has_changes() and old_status in FINALIZED:
+        # get_history liefert das Leeren (Wert → NULL) als added=[None];
+        # verboten ist jeder NEUE Wert, erlaubt ist nur None.
+        neuer_wert = ao_hist.added[0] if ao_hist.added else None
+        if neuer_wert is not None:
+            raise InvoiceStateError(
+                "auftragsschluessel_offen darf nach dem Finalisieren nur geleert "
+                "werden — Setzen oder Aendern sperrt einen Auftragsschluessel, "
+                "der schon freigegeben oder von einem anderen Beleg belegt ist."
+            )
+
+    # Inhalt einer finalisierten Rechnung ist unveränderlich
+    if old_status in FINALIZED:
+        for col_attr in obj.__mapper__.column_attrs:
+            key = col_attr.key
+            if key in MUTABLE_AFTER_FINALIZE:
+                continue
+            if get_history(obj, key).has_changes():
+                raise InvoiceStateError(
+                    f"Finalisierte Rechnung ({old_status}) ist unveränderlich (GoBD) — "
+                    f"Feld {key!r} darf nicht geändert werden. Korrektur nur per Storno."
+                )
+
+
+def _pruefe_rechnung_aenderung(session, obj) -> None:
+    old_status = sperrkern.vorstatus_ermitteln(
+        session, obj, Invoice, InvoiceStateError, "Rechnung",
+    )
+    status_hist = get_history(obj, "status")
+    _pruefe_statusuebergang(session, obj, old_status, status_hist)
+
+    # Versand- und Zustellvermerke sind forward-only (#98 P0.3): None →
+    # Zeitpunkt ist erlaubt (der Versand selbst), aber ein einmal
+    # gesetzter Wert darf nicht mehr geleert oder umdatiert werden —
+    # sonst ließe sich der Versand nachträglich verleugnen. (Beide bleiben
+    # in MUTABLE_AFTER_FINALIZE, damit das erstmalige Setzen an
+    # issued/paid weiter durchgeht.) datev_sent_at ist ab der Entkopplung
+    # (Bauschritt 5a) der Vermerk „erstmals an die Buchhaltung",
+    # kunde_zugestellt_am der Vermerk „erstmals beim Kunden" — beide
+    # nach demselben Muster, denn beide sind Nachweise.
+    sperrkern.pruefe_forward_only(
+        session, obj, "datev_sent_at", "datev_sent_at (Versandnachweis)",
+        Invoice, InvoiceStateError,
+    )
+    sperrkern.pruefe_forward_only(
+        session, obj, "kunde_zugestellt_am", "kunde_zugestellt_am (Zustellnachweis)",
+        Invoice, InvoiceStateError,
+    )
+    _pruefe_bezahlt_am(session, obj, old_status, status_hist)
+    _pruefe_auftragsschluessel_und_inhalt(obj, old_status)
 
 
 def _before_flush(session: Session, flush_context, instances) -> None:
@@ -194,118 +266,7 @@ def _before_flush(session: Session, flush_context, instances) -> None:
             continue
         if not session.is_modified(obj, include_collections=False):
             continue
-
-        old_status = _resolve_old_status(session, obj)
-        status_hist = get_history(obj, "status")
-
-        # Statusübergang validieren (falls er sich ändert)
-        if status_hist.has_changes():
-            new_status = status_hist.added[0] if status_hist.added else None
-            if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
-                raise InvoiceStateError(
-                    f"Illegaler Statusübergang {old_status!r} → {new_status!r}."
-                )
-            # Eine gestellte Gutschrift ist endgueltig (Issue #142): storniert,
-            # lebte das Original wieder auf und steckte fest. Die Route sagt
-            # vorher freundlich, was stattdessen zu tun ist (storno.pruefe_stornierbar).
-            if new_status == "cancelled" and ist_storno(obj.invoice_type):
-                raise InvoiceStateError(
-                    "Eine gestellte Gutschrift ist endgueltig und laesst sich nicht "
-                    "stornieren (#142). Korrektur ueber eine neue Rechnung zum Original."
-                )
-            # Bezahlt: Zahlungsdatum Pflicht; Gutschrift- und Datumsregel
-            # aus bezahlt_am.absichern_bezahlt (eine Quelle mit der Route, #174).
-            if new_status == "paid":
-                try:
-                    absichern_bezahlt(session, obj, heute=heute())
-                except (BezahltTrotzGutschrift, BezahltAmFehler) as exc:
-                    raise InvoiceStateError(str(exc)) from exc
-
-        # Versand- und Zustellvermerke sind forward-only (#98 P0.3): None →
-        # Zeitpunkt ist erlaubt (der Versand selbst), aber ein einmal
-        # gesetzter Wert darf nicht mehr geleert oder umdatiert werden —
-        # sonst ließe sich der Versand nachträglich verleugnen. (Beide bleiben
-        # in MUTABLE_AFTER_FINALIZE, damit das erstmalige Setzen an
-        # issued/paid weiter durchgeht.) datev_sent_at ist ab der Entkopplung
-        # (Bauschritt 5a) der Vermerk „erstmals an die Buchhaltung",
-        # kunde_zugestellt_am der Vermerk „erstmals beim Kunden" — beide
-        # nach demselben Muster, denn beide sind Nachweise.
-        _pruefe_forward_only(session, obj, "datev_sent_at", "datev_sent_at (Versandnachweis)")
-        _pruefe_forward_only(session, obj, "kunde_zugestellt_am", "kunde_zugestellt_am (Zustellnachweis)")
-
-        # Zahlungsdatum: nur mit issued → paid setzen, danach forward-only
-        # (Entscheidung 2026-09-30). In MUTABLE_AFTER_FINALIZE, damit das Setzen
-        # beim erlaubten Statuswechsel nicht an der allgemeinen Sperre scheitert.
-        ba_hist = get_history(obj, "bezahlt_am")
-        if ba_hist.has_changes():
-            old_ba = ba_hist.deleted[0] if ba_hist.deleted else session.execute(
-                select(Invoice.__table__.c.bezahlt_am)
-                .where(Invoice.__table__.c.id == obj.id)
-            ).scalar()
-            new_ba = ba_hist.added[0] if ba_hist.added else None
-            korrektur = (
-                old_ba is not None and new_ba is not None
-                and obj.status == "paid" and not status_hist.has_changes()
-                and grund_fuer(session, obj.id) is not None
-            )
-            if korrektur:
-                # Der einzige Durchlass (#278): protokollierte Korrektur mit Grund.
-                # Dieselbe Datumsregel wie beim Setzen; die Gutschrift-Sperre
-                # gehoert zum Wechsel nach paid, nicht zur Korrektur.
-                try:
-                    parse_bezahlt_am(new_ba.isoformat(), heute=heute(), invoice=obj)
-                except BezahltAmFehler as exc:
-                    raise InvoiceStateError(str(exc)) from exc
-            elif old_ba is not None and new_ba != old_ba:
-                raise InvoiceStateError(
-                    "bezahlt_am (Zahlungsdatum) ist nach dem Setzen unveränderlich "
-                    "(GoBD) — weder Löschen noch Umdatieren erlaubt."
-                )
-            if old_ba is None and new_ba is not None:
-                new_status = (
-                    status_hist.added[0]
-                    if status_hist.has_changes() and status_hist.added
-                    else None
-                )
-                if not (old_status == "issued" and new_status == "paid"):
-                    raise InvoiceStateError(
-                        "bezahlt_am darf nur beim Statuswechsel issued → paid gesetzt werden."
-                    )
-
-        # Auftragsschluessel-Sperre (Festlegung 12): Nach dem Finalisieren darf
-        # auftragsschluessel_offen nur GELEERT werden (Wert → NULL). Setzen
-        # wuerde einen bereits freigegebenen Beleg wieder sperren — Verwerfen
-        # gibt es dann nicht mehr, der Schluessel bliebe fuer immer blockiert —,
-        # und Aendern wuerde einen zweiten Beleg zum selben Auftrag erlauben,
-        # nachdem der erste bereits gilt. Der Unique-Index schluege im zweiten
-        # Fall trotzdem zu, aber mit HTTP 500 statt einer Meldung. Vor dem
-        # Finalisieren bleibt alles erlaubt: Verwerfen und Zurueckholen
-        # brauchen freie Hand. (Wie bezahlt_am in MUTABLE_AFTER_FINALIZE, damit
-        # das Leeren — Storno-Finalisierung des Originals, manuelles Stornieren
-        # — nicht an der allgemeinen Sperre scheitert.)
-        ao_hist = get_history(obj, "auftragsschluessel_offen")
-        if ao_hist.has_changes() and old_status in FINALIZED:
-            # get_history liefert das Leeren (Wert → NULL) als added=[None];
-            # verboten ist jeder NEUE Wert, erlaubt ist nur None.
-            neuer_wert = ao_hist.added[0] if ao_hist.added else None
-            if neuer_wert is not None:
-                raise InvoiceStateError(
-                    "auftragsschluessel_offen darf nach dem Finalisieren nur geleert "
-                    "werden — Setzen oder Aendern sperrt einen Auftragsschluessel, "
-                    "der schon freigegeben oder von einem anderen Beleg belegt ist."
-                )
-
-        # Inhalt einer finalisierten Rechnung ist unveränderlich
-        if old_status in FINALIZED:
-            for col_attr in obj.__mapper__.column_attrs:
-                key = col_attr.key
-                if key in MUTABLE_AFTER_FINALIZE:
-                    continue
-                if get_history(obj, key).has_changes():
-                    raise InvoiceStateError(
-                        f"Finalisierte Rechnung ({old_status}) ist unveränderlich (GoBD) — "
-                        f"Feld {key!r} darf nicht geändert werden. Korrektur nur per Storno."
-                    )
+        _pruefe_rechnung_aenderung(session, obj)
 
     # 3. Positionen finalisierter Rechnungen sind ebenfalls unveränderlich —
     #    Ändern (dirty), Löschen (deleted) und Nachschieben (new) sind verboten.
@@ -320,13 +281,6 @@ def _before_flush(session: Session, flush_context, instances) -> None:
             _guard_item(session, obj, new_invoices)
 
 
-def _clear_new_this_txn(session: Session) -> None:
-    """Nach Commit/Rollback ist die Transaktion vorbei — die „neu erzeugt"-Ausnahme
-    darf NICHT in die nächste Transaktion durchsickern (sonst ließe sich eine dann
-    committete Rechnung weiter verändern)."""
-    session.info.pop(_NEW_KEY, None)
-
-
 def register_invoice_guard() -> None:
     """Guard global an die Session-Klasse hängen. Idempotent."""
     global _registered
@@ -336,3 +290,7 @@ def register_invoice_guard() -> None:
     event.listen(Session, "after_commit", _clear_new_this_txn)
     event.listen(Session, "after_rollback", _clear_new_this_txn)
     _registered = True
+
+
+def _clear_new_this_txn(session: Session) -> None:
+    sperrkern.clear_new_this_txn(session, _NEW_KEY)
