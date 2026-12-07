@@ -75,8 +75,8 @@ def _anlage_anhaengen(a, weg: str):
 def test_anlage_an_finalisierte_aufstellung_anhaengen_abgewiesen(pg_session, status, weg):
     """Gegenstueck zur Rechnung: Anhaengen ueber append/extend/Kindseite sperren.
 
-    Ohne back_populates am Parent setzt append/extend am Kind weder Beziehung
-    noch FK vor dem Flush; die Sperre muss trotzdem greifen (GoBD, D-3).
+    Mit back_populates setzt Parent-append/extend Beziehung und FK vor dem Flush;
+    der Guard sieht den Parent und sperrt (GoBD, D-3).
     """
     a = orm_aufstellung(
         status=status,
@@ -260,6 +260,25 @@ def test_position_aus_finalisierter_rechnung_herausloesen_abgewiesen(pg_session,
     final = _invoice_with_item(pg_session, status=status)
     final.items.remove(final.items[0])
     with pytest.raises(InvoiceStateError):
+        pg_session.commit()
+    pg_session.rollback()
+
+
+def test_anlage_aus_gestellter_aufstellung_herausloesen_abgewiesen(pg_session):
+    """Gegenstueck: Anlage per Collection aus gestellter Aufstellung loesen."""
+    a = orm_aufstellung(
+        status="issued",
+        ausstellungsdatum=date(2026, 10, 1),
+        anlagen=[orm_anlage()],
+    )
+    pg_session.add(a)
+    pg_session.commit()
+    anlage = a.anlagen[0]
+    a.anlagen.remove(anlage)
+    with pytest.raises(
+        AufstellungStateError,
+        match=r"Anlagen dürfen nicht gelöscht werden|unveränderlich \(GoBD\)",
+    ):
         pg_session.commit()
     pg_session.rollback()
 

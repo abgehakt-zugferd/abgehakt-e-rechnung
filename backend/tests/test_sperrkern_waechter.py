@@ -1,13 +1,23 @@
 """Architektur-Lint: GoBD-Guards lesen Vorwerte und Beleg-Sperren nur ueber den Kern.
 
-`__table__.c.` sowie Inhaltssperre, Statusuebergangs-Meldung, Beleg-Hard-Delete
-und Session-Listener-Registrierung gehoeren in den Sperrkern; Kommentarzeilen
-zaehlen nicht. customer_guard und aufstellung_storno_guard bleiben ausserhalb.
+`__table__.c.` und `select(` sowie Inhaltssperre, Statusuebergangs-Meldung,
+Beleg-Hard-Delete und Session-Listener-Registrierung gehoeren in den Sperrkern;
+Kommentarzeilen zaehlen nicht. customer_guard und aufstellung_storno_guard
+bleiben fachlich ausserhalb der Beleg-Kern-Lints (select-Ausnahme unten).
 """
 from pathlib import Path
 
 SERVICES = Path(__file__).resolve().parents[1] / "app" / "services"
 BELEG_GUARDS = ("invoice_guard.py", "aufstellung_guard.py")
+
+# select( in *_guard.py ist grundsaetzlich verboten (Vorwert gehoert in den Kern).
+# Ausnahmen nur mit Grund; Eintrag entfernen heisst: der Guard darf kein select mehr.
+SELECT_AUSNAHMEN: dict[str, str] = {
+    "aufstellung_storno_guard.py": (
+        "pruefe_aufhebung ergaenzt Pending-Stornos um persistierte Zeilen per "
+        "select; Beleg-Kern deckt das noch nicht (Folge 326-9)."
+    ),
+}
 
 
 def _fundstellen(pfad: Path, muster: str) -> list[str]:
@@ -20,9 +30,7 @@ def _fundstellen(pfad: Path, muster: str) -> list[str]:
 
 
 def _alle_guards() -> list[Path]:
-    guards = sorted(
-        p for p in SERVICES.glob("*_guard.py") if p.name != "sperrkern.py"
-    )
+    guards = sorted(SERVICES.glob("*_guard.py"))
     assert guards, "keine *_guard.py gefunden - Waechter greift ins Leere"
     return guards
 
@@ -35,6 +43,29 @@ def test_guards_ohne_eigene_table_c_abfrage():
         "Vorwert-/Spalten-Abfrage gehoert in den Sperrkern, nicht in die Guards: "
         + ", ".join(funde)
     )
+
+
+def test_guards_ohne_eigenes_select():
+    """select( in *_guard.py nur mit begruendeter Ausnahme (je Eintrag ein Grund)."""
+    funde: list[str] = []
+    for pfad in _alle_guards():
+        treffer = _fundstellen(pfad, "select(")
+        if pfad.name in SELECT_AUSNAHMEN:
+            assert SELECT_AUSNAHMEN[pfad.name].strip(), (
+                f"Ausnahme {pfad.name} braucht einen Grund"
+            )
+            assert treffer, (
+                f"tote select-Ausnahme {pfad.name}: kein select( mehr, Eintrag streichen"
+            )
+            continue
+        funde.extend(treffer)
+    assert not funde, (
+        "select( gehoert in den Sperrkern, nicht in die Guards "
+        "(oder begruendete Ausnahme in SELECT_AUSNAHMEN): "
+        + ", ".join(funde)
+    )
+    for name in SELECT_AUSNAHMEN:
+        assert (SERVICES / name).is_file(), f"tote select-Ausnahme: {name}"
 
 
 def test_beleg_guards_ohne_doppel_der_kernregeln():
