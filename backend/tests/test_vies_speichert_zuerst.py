@@ -131,7 +131,7 @@ def test_normales_speichern_ohne_danach_vies_ruft_vies_nicht(
     kunde = _kunde(pg_session)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=_kundenformular())
     assert r.status_code == 303
-    assert r.headers["location"] == "/customers"
+    assert r.headers["location"] == "/customers?gespeichert=1"
     assert vies.aufrufe == []
 
 

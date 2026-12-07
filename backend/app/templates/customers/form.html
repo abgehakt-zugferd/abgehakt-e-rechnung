@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{% if customer %}Kunde bearbeiten{% else %}Neuer Kunde{% endif %} – {{ PRODUCT_NAME }}{% endblock %}
 {% block content %}
-{% set values = values if values is defined else {} %}
+{% set werte = werte if werte is defined else {} %}
+{% set fehler = fehler if fehler is defined else {} %}
+{% set erstes = erstes_fehlerfeld if erstes_fehlerfeld is defined else None %}
 {% set suggested_number = suggested_number if suggested_number is defined else '' %}
+{% import "partials/kunden_formular_feld.html" as feld %}
+{% import "partials/land_auswahl.html" as land_auswahl %}
 <div style="max-width:680px;">
     <div class="flex items-center gap-3 mb-6">
         <a href="/customers" style="color:var(--text-dim); text-decoration:none; display:inline-flex; padding:6px;">
@@ -13,7 +17,16 @@
         <h1>{% if customer %}KUNDE BEARBEITEN{% else %}NEUER KUNDE{% endif %}</h1>
     </div>
 
-    {% if error %}
+    {% if fehler %}
+    <div role="alert" style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
+        <p style="margin-bottom:8px;">Bitte die markierten Felder prüfen:</p>
+        <ul style="margin:0; padding-left:1.2em;">
+            {% for name, msg in fehler.items() %}
+            <li><a href="#{{ name }}" style="color:var(--pink);">{{ msg }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% elif error %}
     <div style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
         ✗ {{ error }}
     </div>
@@ -55,43 +68,27 @@
             {% import "partials/schnittstellen_id.html" as schnittstelle %}
             {{ schnittstelle.feld(customer.id) }}
             {% endif %}
-            <div>
-                <label class="label">Kundennummer</label>
-                <input type="text" name="customer_number" value="{{ customer.customer_number if customer else (values.get('customer_number') or suggested_number) }}" class="input font-mono">
-                <p class="hilfe" style="margin-top:6px;">Schema JJJJMM + lfd. Nr. (Vorschlag), bestehende Nummer einfach überschreiben.</p>
-            </div>
-            <div>
-                <label class="label">Firmen-/Kundenname *</label>
-                <input type="text" name="name" value="{{ customer.name if customer else values.get('name','') }}" required class="input">
-            </div>
-            <div>
-                <label class="label">Adresszeile 1 *</label>
-                <input type="text" name="address_line1" value="{{ customer.address_line1 if customer else values.get('address_line1','') }}" required class="input">
-            </div>
-            <div>
-                <label class="label">Adresszeile 2</label>
-                <input type="text" name="address_line2" value="{{ (customer.address_line2 if customer else values.get('address_line2','')) or '' }}" class="input">
-            </div>
+            {{ feld.text('customer_number', 'Kundennummer', werte, fehler, erstes, klasse='input font-mono', hilfe='Schema JJJJMM + lfd. Nr. (Vorschlag), bestehende Nummer einfach überschreiben.') }}
+            {{ feld.text('name', 'Firmen-/Kundenname', werte, fehler, erstes, required=true) }}
+            {{ feld.text('address_line1', 'Adresszeile 1', werte, fehler, erstes, required=true) }}
+            {{ feld.text('address_line2', 'Adresszeile 2', werte, fehler, erstes) }}
             <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="label">PLZ *</label>
-                    <input type="text" name="zip_code" value="{{ customer.zip_code if customer else values.get('zip_code','') }}" required class="input">
-                </div>
-                <div>
-                    <label class="label">Stadt *</label>
-                    <input type="text" name="city" value="{{ customer.city if customer else values.get('city','') }}" required class="input">
-                </div>
+                {{ feld.text('zip_code', 'PLZ', werte, fehler, erstes, required=true) }}
+                {{ feld.text('city', 'Stadt', werte, fehler, erstes, required=true) }}
             </div>
             <div>
-                <label class="label">Land</label>
-                {% set sel_country = customer.country if customer else (values.get('country') or 'DE') %}
-                {% import "partials/land_auswahl.html" as land_auswahl %}
-                {{ land_auswahl.land_auswahl('country', sel_country) }}
+                <label class="label" for="country">Land</label>
+                {% set sel_country = werte.get('country') or 'DE' %}
+                {{ land_auswahl.land_auswahl(
+                    'country', sel_country,
+                    attrs=feld.fehler_attribute('country', fehler, erstes)
+                ) }}
+                {{ feld.fehlerzeile('country', fehler) }}
             </div>
             <div>
-                <label class="label">Status</label>
-                {% set is_active = customer.is_active if customer else True %}
-                <select name="is_active" class="input">
+                <label class="label" for="is_active">Status</label>
+                {% set is_active = (werte.get('is_active', '1') == '1') %}
+                <select id="is_active" name="is_active" class="input">
                     <option value="1" {% if is_active %}selected{% endif %}>Aktiv (in Rechnungsauswahl)</option>
                     <option value="0" {% if not is_active %}selected{% endif %}>Inaktiv (archiviert)</option>
                 </select>
@@ -99,7 +96,7 @@
             </div>
         </div>
 
-        {% set ist_gutschrift = (customer.gutschriftempfaenger if customer else values.get('gutschriftempfaenger') in ('1', 'on', 'true', True)) %}
+        {% set ist_gutschrift = werte.get('gutschriftempfaenger') in ('1', 'on', 'true', True) %}
         <div class="space-y-5" x-data="{ gutschrift: {{ 'true' if ist_gutschrift else 'false' }} }">
         <div class="card space-y-4">
             <h2>STEUER &amp; KONTAKT</h2>
@@ -117,9 +114,9 @@
                 </p>
             </div>
             <div x-show="gutschrift" x-cloak>
-                {% set status = customer.ust_status if customer else values.get('ust_status', 'ungeklaert') %}
-                <label class="label">Umsatzsteuerlicher Status</label>
-                <select name="ust_status" class="input">
+                {% set status = werte.get('ust_status', 'ungeklaert') %}
+                <label class="label" for="ust_status">Umsatzsteuerlicher Status</label>
+                <select id="ust_status" name="ust_status" class="input">
                     <option value="ungeklaert" {% if status == 'ungeklaert' or status not in ('regelbesteuert', 'kleinunternehmer') %}selected{% endif %}>Noch ungeklärt</option>
                     <option value="regelbesteuert" {% if status == 'regelbesteuert' %}selected{% endif %}>Regelbesteuert</option>
                     <option value="kleinunternehmer" {% if status == 'kleinunternehmer' %}selected{% endif %}>Kleinunternehmer (§ 19 UStG)</option>
@@ -137,17 +134,10 @@
                 {% endif %}
             </div>
 
-            <div>
-                <label class="label">Steuernummer</label>
-                <input type="text" name="tax_number" value="{{ (customer.tax_number if customer else values.get('tax_number','')) or '' }}" placeholder="z. B. 12/345/67890" class="input font-mono">
-                <p class="hilfe" style="margin-top:6px;">Pflichtangabe nach § 14 Abs. 4 S. 1 Nr. 2 UStG auf der Honorargutschrift, wenn keine USt-IdNr. vorliegt.</p>
-            </div>
+            {{ feld.text('tax_number', 'Steuernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='z. B. 12/345/67890', hilfe='Pflichtangabe nach § 14 Abs. 4 S. 1 Nr. 2 UStG auf der Honorargutschrift, wenn keine USt-IdNr. vorliegt.') }}
 
             <div>
-
-                <label class="label">USt-IdNr. (empfohlen für B2B)</label>
-                <input type="text" name="vat_id" value="{{ (values.vat_id if 'vat_id' in values else (customer.vat_id if customer else '')) or '' }}" placeholder="DE und neun Ziffern" class="input font-mono">
-                <p class="hilfe" style="margin-top:6px;">Bei B2B-Rechnungen ueber 10.000 EUR wird die Angabe empfohlen. Existenz und Gueltigkeit nur per Button „Jetzt bei VIES pruefen" (mit Einwilligung, keine Verbindung beim Speichern).</p>
+                {{ feld.text('vat_id', 'USt-IdNr. (empfohlen für B2B)', werte, fehler, erstes, klasse='input font-mono', placeholder='DE und neun Ziffern', hilfe='Bei B2B-Rechnungen ueber 10.000 EUR wird die Angabe empfohlen. Existenz und Gueltigkeit nur per Button „Jetzt bei VIES pruefen" (mit Einwilligung, keine Verbindung beim Speichern).') }}
                 {% if customer %}
                 {% with entity=customer, pruefen_url='/customers/' ~ customer.id ~ '/bearbeiten', form_root='kunde-bearbeiten' %}
                 {% include "partials/ust_id_vies_status.html" %}
@@ -155,28 +145,11 @@
                 {% endif %}
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="label">E-Mail</label>
-                    <input type="email" name="email" value="{{ (customer.email if customer else values.get('email','')) or '' }}" class="input">
-                </div>
-                <div>
-                    <label class="label">Telefon</label>
-                    <input type="tel" name="phone" value="{{ (customer.phone if customer else values.get('phone','')) or '' }}" class="input">
-                </div>
+                {{ feld.text('email', 'E-Mail', werte, fehler, erstes, typ='email') }}
+                {{ feld.text('phone', 'Telefon', werte, fehler, erstes, typ='tel') }}
             </div>
-            <div>
-                <label class="label">Kopie an (CC)</label>
-                <input type="email" multiple name="cc_emails" value="{{ (customer.cc_emails if customer else values.get('cc_emails','')) or '' }}" class="input" placeholder="zweite@kunde.de, dritte@kunde.de">
-                <p class="hilfe" style="margin-top:6px;">
-                    Diese Adressen erhalten jede Rechnung an diesen Kunden in Kopie, mehrere mit Komma getrennt.
-                    <strong style="color:var(--text);">Für den Kunden sichtbar</strong> (CC, nicht BCC).
-                    Steht hier etwas, gilt es statt der Voreinstellung aus den Einstellungen.
-                </p>
-            </div>
-            <div>
-                <label class="label">Notizen (intern)</label>
-                <textarea name="notes" rows="3" class="input">{{ (customer.notes if customer else values.get('notes','')) or '' }}</textarea>
-            </div>
+            {{ feld.text('cc_emails', 'Kopie an (CC)', werte, fehler, erstes, typ='email', multiple=true, placeholder='zweite@kunde.de, dritte@kunde.de', hilfe='Diese Adressen erhalten jede Rechnung an diesen Kunden in Kopie, mehrere mit Komma getrennt. <strong style="color:var(--text);">Für den Kunden sichtbar</strong> (CC, nicht BCC). Steht hier etwas, gilt es statt der Voreinstellung aus den Einstellungen.') }}
+            {{ feld.area('notes', 'Notizen (intern)', werte, fehler, erstes, rows=3) }}
         </div>
 
         <div class="card space-y-4">
@@ -186,26 +159,18 @@
                 und EPC-QR auf dem PDF. Bei normalen Rechnungen zahlt der Kunde an Ihre Firmen-IBAN
                 (Einstellungen).
             </p>
-            <div>
-                <label class="label">
-                    IBAN
-                    <span x-show="gutschrift" x-cloak> (empfohlen)</span>
-                </label>
-                <input type="text" name="bank_iban" value="{{ (customer.bank_iban if customer else values.get('bank_iban','')) or '' }}" placeholder="DE00 1234 5678..." class="input font-mono">
-                <p class="hilfe" x-show="gutschrift" x-cloak
-                   style="margin-top:6px;">
-                    Ohne IBAN bekommt die Honorargutschrift keinen QR-Code zum Überweisen.
-                </p>
-            </div>
+            {{ feld.text(
+                'bank_iban',
+                'IBAN <span x-show="gutschrift" x-cloak> (empfohlen)</span>',
+                werte, fehler, erstes,
+                klasse='input font-mono', placeholder='DE00 1234 5678...'
+            ) }}
+            <p class="hilfe" x-show="gutschrift" x-cloak style="margin-top:6px;">
+                Ohne IBAN bekommt die Honorargutschrift keinen QR-Code zum Überweisen.
+            </p>
             <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="label">BIC</label>
-                    <input type="text" name="bank_bic" value="{{ (customer.bank_bic if customer else values.get('bank_bic','')) or '' }}" placeholder="COBADEFFXXX" class="input font-mono">
-                </div>
-                <div>
-                    <label class="label">Bank</label>
-                    <input type="text" name="bank_name" value="{{ (customer.bank_name if customer else values.get('bank_name','')) or '' }}" class="input">
-                </div>
+                {{ feld.text('bank_bic', 'BIC', werte, fehler, erstes, klasse='input font-mono', placeholder='COBADEFFXXX') }}
+                {{ feld.text('bank_name', 'Bank', werte, fehler, erstes) }}
             </div>
         </div>
         </div>
@@ -217,47 +182,32 @@
                 beim Anlegen übernommen. Bereits erstellte Belege bleiben unverändert.
             </p>
             <div>
-                <label class="label">Steuervorgabe für Rechnungsaufträge</label>
-                {% set steuer = (customer.auftrag_steuer if customer else values.get('auftrag_steuer')) or '' %}
-                <select name="auftrag_steuer" class="input">
+                <label class="label" for="auftrag_steuer">Steuervorgabe für Rechnungsaufträge</label>
+                {% set steuer = werte.get('auftrag_steuer') or '' %}
+                <select name="auftrag_steuer" class="input"
+                        {{ feld.fehler_attribute('auftrag_steuer', fehler, erstes) }}>
                     <option value="" {% if not steuer %}selected{% endif %}>Keine Vorgabe</option>
                     <option value="AE" {% if steuer == 'AE' %}selected{% endif %}>AE – Steuerschuldnerschaft des Leistungsempfängers</option>
                 </select>
+                {{ feld.fehlerzeile('auftrag_steuer', fehler) }}
                 <p class="hilfe" style="margin-top:6px;">
                     Steuer für Rechnungen aus Rechnungsaufträgen; AE heißt Steuerschuldnerschaft
                     des Leistungsempfängers. Verlangt eine USt-IdNr. des Kunden.
                 </p>
             </div>
+            {{ feld.area('kopftext', 'Kopftext', werte, fehler, erstes, rows=3, placeholder='Erscheint auf der Rechnung über den Positionen', hilfe='Platzhalter <span class="font-mono">{leistungsmonat}</span> wird zu MM/JJJJ des Leistungszeitraums.') }}
+            {{ feld.area('fusstext', 'Fußtext', werte, fehler, erstes, rows=3, placeholder='Erscheint auf der Rechnung unter dem Summenblock', hilfe='Platzhalter <span class="font-mono">{leistungsmonat}</span> wird zu MM/JJJJ des Leistungszeitraums. Den Reverse-Charge-Vermerk druckt das Programm selbst; hier nicht wiederholen.') }}
+            {{ feld.area('zahlungshinweis', 'Zahlungshinweis', werte, fehler, erstes, rows=2, placeholder='z. B. Zahlung nach Auszahlungsbericht', hilfe='Setzt bei neuen Rechnungen dieses Kunden die Zahlungsbedingungen, solange dort nichts anderes eingetragen wird.') }}
             <div>
-                <label class="label">Kopftext</label>
-                <textarea name="kopftext" rows="3" class="input" placeholder="Erscheint auf der Rechnung über den Positionen">{{ (customer.kopftext if customer else values.get('kopftext','')) or '' }}</textarea>
-                <p class="hilfe" style="margin-top:6px;">
-                    Platzhalter <span class="font-mono">{leistungsmonat}</span> wird zu MM/JJJJ des Leistungszeitraums.
-                </p>
-            </div>
-            <div>
-                <label class="label">Fußtext</label>
-                <textarea name="fusstext" rows="3" class="input" placeholder="Erscheint auf der Rechnung unter dem Summenblock">{{ (customer.fusstext if customer else values.get('fusstext','')) or '' }}</textarea>
-                <p class="hilfe" style="margin-top:6px;">
-                    Platzhalter <span class="font-mono">{leistungsmonat}</span> wird zu MM/JJJJ des Leistungszeitraums.
-                    Den Reverse-Charge-Vermerk druckt das Programm selbst; hier nicht wiederholen.
-                </p>
-            </div>
-            <div>
-                <label class="label">Zahlungshinweis</label>
-                <textarea name="zahlungshinweis" rows="2" class="input" placeholder="z. B. Zahlung nach Auszahlungsbericht">{{ (customer.zahlungshinweis if customer else values.get('zahlungshinweis','')) or '' }}</textarea>
-                <p class="hilfe" style="margin-top:6px;">
-                    Setzt bei neuen Rechnungen dieses Kunden die Zahlungsbedingungen, solange dort nichts anderes eingetragen wird.
-                </p>
-            </div>
-            <div>
-                <label class="label">Belegsprache</label>
-                {% set sprache = (customer.belegsprache_vorgabe if customer else values.get('belegsprache_vorgabe')) or '' %}
-                <select name="belegsprache_vorgabe" class="input">
+                <label class="label" for="belegsprache_vorgabe">Belegsprache</label>
+                {% set sprache = werte.get('belegsprache_vorgabe') or '' %}
+                <select name="belegsprache_vorgabe" class="input"
+                        {{ feld.fehler_attribute('belegsprache_vorgabe', fehler, erstes) }}>
                     <option value="" {% if not sprache %}selected{% endif %}>Keine Vorgabe (wie im Rechnungsformular gewählt)</option>
                     <option value="de" {% if sprache == 'de' %}selected{% endif %}>Deutsch</option>
                     <option value="en" {% if sprache == 'en' %}selected{% endif %}>Englisch</option>
                 </select>
+                {{ feld.fehlerzeile('belegsprache_vorgabe', fehler) }}
             </div>
         </div>
 

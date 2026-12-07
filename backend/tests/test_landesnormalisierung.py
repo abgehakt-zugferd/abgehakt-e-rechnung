@@ -134,7 +134,7 @@ def test_partei_vorgabe_laeuft_ueber_normalisiere_land_und_fehlender_kunde_hat_k
 
 # Vorbelegungen, die der Nutzer im Formular sieht und ändern kann (kein stiller Rückfall).
 _SICHTBARE_VORBELEGUNG = {
-    "customers/form.html": "values.get('country') or 'DE'",
+    "customers/form.html": "werte.get('country') or 'DE'",
     "setup/index.html": "wert('country') or 'DE'",
 }
 

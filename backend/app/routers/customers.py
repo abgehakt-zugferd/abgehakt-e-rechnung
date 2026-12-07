@@ -10,13 +10,12 @@ from app.database import get_db
 from app.models.customer import Customer
 from app.models.company import Company
 from app.services.customer_number import next_customer_number
-from app.services import empfaenger
 from app.services import kundenformular as kform
 from app.services import ust_id_maske
 from app.services.steuerstatus import UST_STATUS_UNGEKLAERT
 from app.branding import register_branding_globals
 from app.darstellung import registriere_darstellungsfilter
-from app.laender import land_pruefen, registriere_laender_globals
+from app.laender import registriere_laender_globals
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -24,15 +23,26 @@ register_branding_globals(templates)
 registriere_darstellungsfilter(templates)
 registriere_laender_globals(templates)
 
+_SPEICHER_OK = "/customers?gespeichert=1"
 
-def _render_form(request: Request, customer, suggested_number: str, values: dict, error: str | None,
-                 company_vat_id: str | None = None, hinweis: str | None = None):
+
+def _render_form(
+    request: Request, db: Session, customer, suggested_number: str, werte: dict,
+    *, fehler: dict | None = None, error: str | None = None,
+    hinweis: str | None = None,
+):
+    # Firmen-USt-IdNr. hier lesen: GET und POST-Fehler brauchen denselben
+    # VIES-Anfrager; Aufrufer sollen ihn nicht einzeln durchreichen (#325-1).
+    company = _get_company(db)
+    fehler = fehler or {}
     return templates.TemplateResponse(request, "customers/form.html", {
         "customer": customer,
         "suggested_number": suggested_number,
-        "values": values,
+        "werte": werte,
+        "fehler": fehler,
+        "erstes_fehlerfeld": kform.erstes_fehlerfeld(fehler),
         "error": error,
-        "company_vat_id": company_vat_id,
+        "company_vat_id": company.vat_id if company else None,
         "hinweis": hinweis,
     })
 
@@ -48,20 +58,62 @@ def _get_company(db: Session) -> Company | None:
     return db.query(Company).filter(Company.id == 1).first()
 
 
+def _form_pakete(
+    *, number, name, address_line1, address_line2, zip_code, city, country,
+    vat_id, tax_number, ust_status, gutschriftempfaenger, email, cc_emails,
+    phone, notes, is_active, auftrag_steuer, kopftext, fusstext,
+    zahlungshinweis, belegsprache_vorgabe, bank_iban, bank_bic, bank_name,
+):
+    werte = kform.formularwerte(
+        number=number, name=name, address_line1=address_line1,
+        address_line2=address_line2, zip_code=zip_code, city=city,
+        country=country, vat_id=vat_id, tax_number=tax_number,
+        ust_status=ust_status, gutschriftempfaenger=gutschriftempfaenger,
+        email=email, phone=phone, notes=notes, cc_emails=cc_emails,
+        auftrag_steuer=auftrag_steuer, kopftext=kopftext, fusstext=fusstext,
+        zahlungshinweis=zahlungshinweis, belegsprache_vorgabe=belegsprache_vorgabe,
+        is_active=is_active, bank_iban=bank_iban, bank_bic=bank_bic,
+        bank_name=bank_name,
+    )
+    bank = kform.bank_felder(bank_iban, bank_bic, bank_name)
+    werte.update(bank[0])
+    stamm = dict(
+        name=name, address_line1=address_line1, address_line2=address_line2,
+        zip_code=zip_code, city=city, country=country, email=email,
+        cc_emails=cc_emails, phone=phone, notes=notes, is_active=is_active,
+    )
+    steuer = dict(
+        ust_status=ust_status, gutschriftempfaenger=gutschriftempfaenger,
+        tax_number=tax_number,
+    )
+    vorgaben = dict(
+        auftrag_steuer=auftrag_steuer, kopftext=kopftext, fusstext=fusstext,
+        zahlungshinweis=zahlungshinweis, belegsprache_vorgabe=belegsprache_vorgabe,
+    )
+    return werte, bank, stamm, steuer, vorgaben
+
+
 @router.get("/", response_class=HTMLResponse)
-def list_customers(request: Request, db: Session = Depends(get_db), q: str = ""):
+def list_customers(
+    request: Request, db: Session = Depends(get_db), q: str = "",
+    gespeichert: str = "",
+):
     query = db.query(Customer).filter(Customer.deleted_at.is_(None))
     if q:
         query = query.filter(Customer.name.ilike(f"%{q}%"))
     customers = query.order_by(Customer.name).all()
     return templates.TemplateResponse(request, "customers/list.html", {
-        "customers": customers, "q": q
+        "customers": customers, "q": q,
+        "gespeichert": gespeichert == "1",
     })
 
 
 @router.get("/neu", response_class=HTMLResponse)
 def new_customer_form(request: Request, db: Session = Depends(get_db)):
-    response = _render_form(request, None, next_customer_number(db), {}, None)
+    nummer = next_customer_number(db)
+    response = _render_form(
+        request, db, None, nummer, {"customer_number": nummer},
+    )
     # Ohne `no-store` liefert der Zurück-Button das gefüllte Formular aus dem Cache, und
     # erneutes Speichern legt einen ZWEITEN Kunden an. Den bfcache-Pfad ohne Serverfrage
     # deckt das Makro `partials/formular_zurueck_guard.html` in `form.html` ab.
@@ -69,42 +121,32 @@ def new_customer_form(request: Request, db: Session = Depends(get_db)):
     return response
 
 
-def _kunde_anlegen(request, db, *, number, values, bank, stamm, steuer, vorgaben, vat_id):
-    bank_felder, bank_fehler = bank
-    if bank_fehler:
-        return _render_form(request, None, number, values, bank_fehler)
-    cc_fehler = empfaenger.pruefe(stamm["cc_emails"])
-    if cc_fehler:
-        return _render_form(request, None, number, values, cc_fehler)
-    land_fehler = land_pruefen(stamm["country"])
-    if land_fehler:
-        return _render_form(request, None, number, values, land_fehler)
-    vorgaben_fehler = kform.vorgaben_pruefen(
-        vorgaben["auftrag_steuer"], vorgaben["belegsprache_vorgabe"],
+def _kunde_anlegen(request, db, *, number, werte, bank, stamm, steuer, vorgaben, vat_id):
+    bank_werte, bank_fehler = bank
+    fehler = kform.eingaben_pruefen(
+        number=number, stamm=stamm, vorgaben=vorgaben, bank_fehler=bank_fehler,
+        vat_id=vat_id, eintrag=Customer(), nummer_belegt=_number_taken(db, number),
     )
-    if vorgaben_fehler:
-        return _render_form(request, None, number, values, vorgaben_fehler)
-    if _number_taken(db, number):
-        return _render_form(request, None, number, values,
-                            f"Kundennummer bereits vergeben: {number}")
+    if fehler:
+        return _render_form(request, db, None, number, werte, fehler=fehler)
     customer = Customer()
     # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
-    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
-    if ust_fehler:
-        values["vat_id"] = vat_id
-        return _render_form(request, None, number, values, ust_fehler)
+    # Rueckgabe verworfen: eingaben_pruefen hat dieselbe Pruefung schon bestanden.
+    ust_id_maske.uebernehmen(customer, vat_id)
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
-    kform.bank_speichern(customer, bank_felder)
+    kform.bank_speichern(customer, bank_werte)
     db.add(customer)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        return _render_form(request, None, number, values,
-                            f"Kundennummer bereits vergeben: {number}")
-    return RedirectResponse(url="/customers", status_code=303)
+        return _render_form(
+            request, db, None, number, werte,
+            fehler=kform.kundennummer_belegt_fehler(number),
+        )
+    return RedirectResponse(url=_SPEICHER_OK, status_code=303)
 
 
 @router.post("/neu")
@@ -123,32 +165,19 @@ def create_customer(
     belegsprache_vorgabe: str = Form(""),
 ):
     number = customer_number.strip() or next_customer_number(db)
-    values = kform.formularwerte(
+    werte, bank, stamm, steuer, vorgaben = _form_pakete(
         number=number, name=name, address_line1=address_line1,
         address_line2=address_line2, zip_code=zip_code, city=city,
         country=country, vat_id=vat_id, tax_number=tax_number,
         ust_status=ust_status, gutschriftempfaenger=gutschriftempfaenger,
-        email=email, phone=phone, notes=notes, cc_emails=cc_emails,
-        auftrag_steuer=auftrag_steuer, kopftext=kopftext, fusstext=fusstext,
-        zahlungshinweis=zahlungshinweis, belegsprache_vorgabe=belegsprache_vorgabe,
-    )
-    bank = kform.bank_felder(bank_iban, bank_bic, bank_name)
-    values.update(bank[0])
-    stamm = dict(
-        name=name, address_line1=address_line1, address_line2=address_line2,
-        zip_code=zip_code, city=city, country=country, email=email,
-        cc_emails=cc_emails, phone=phone, notes=notes, is_active=is_active,
-    )
-    steuer = dict(
-        ust_status=ust_status, gutschriftempfaenger=gutschriftempfaenger,
-        tax_number=tax_number,
-    )
-    vorgaben = dict(
-        auftrag_steuer=auftrag_steuer, kopftext=kopftext, fusstext=fusstext,
-        zahlungshinweis=zahlungshinweis, belegsprache_vorgabe=belegsprache_vorgabe,
+        email=email, cc_emails=cc_emails, phone=phone, notes=notes,
+        is_active=is_active, auftrag_steuer=auftrag_steuer, kopftext=kopftext,
+        fusstext=fusstext, zahlungshinweis=zahlungshinweis,
+        belegsprache_vorgabe=belegsprache_vorgabe,
+        bank_iban=bank_iban, bank_bic=bank_bic, bank_name=bank_name,
     )
     return _kunde_anlegen(
-        request, db, number=number, values=values, bank=bank,
+        request, db, number=number, werte=werte, bank=bank,
         stamm=stamm, steuer=steuer, vorgaben=vorgaben, vat_id=vat_id,
     )
 
@@ -159,58 +188,51 @@ def edit_customer_form(customer_id: uuid.UUID, request: Request, db: Session = D
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(404, "Kunde nicht gefunden")
-    company = _get_company(db)
     error = vies_error.strip() or None
     hinweis = None
     if not error:
+        # Bestandshinweis nur beim GET: auf der Fehlerseite zaehlt die Eingabe.
         error, hinweis = ust_id_maske.meldung_beim_oeffnen(customer.vat_id)
     return _render_form(
-        request, customer, "", {},
-        error,
-        company_vat_id=company.vat_id if company else None,
-        hinweis=hinweis,
+        request, db, customer, "", kform.werte_aus_kunde(customer),
+        error=error, hinweis=hinweis,
     )
 
 
-def _kunde_aktualisieren(request, db, customer, *, number, bank, stamm, steuer, vorgaben, vat_id,
-                         danach_vies=False):
-    bank_felder, bank_fehler = bank
-    if bank_fehler:
-        return _render_form(request, customer, "", bank_felder, bank_fehler)
-    cc_fehler = empfaenger.pruefe(stamm["cc_emails"])
-    if cc_fehler:
-        return _render_form(request, customer, "", {}, cc_fehler)
-    land_fehler = land_pruefen(stamm["country"])
-    if land_fehler:
-        return _render_form(request, customer, "", {}, land_fehler)
-    vorgaben_fehler = kform.vorgaben_pruefen(
-        vorgaben["auftrag_steuer"], vorgaben["belegsprache_vorgabe"],
+def _kunde_aktualisieren(
+    request, db, customer, *, number, werte, bank, stamm, steuer, vorgaben,
+    vat_id, danach_vies=False,
+):
+    bank_werte, bank_fehler = bank
+    nummer_belegt = (
+        number != customer.customer_number
+        and _number_taken(db, number, exclude_id=customer.id)
     )
-    if vorgaben_fehler:
-        return _render_form(request, customer, "", {}, vorgaben_fehler)
-    if number != customer.customer_number and _number_taken(db, number, exclude_id=customer.id):
-        return _render_form(request, customer, "", {},
-                            f"Kundennummer bereits vergeben: {number}")
+    fehler = kform.eingaben_pruefen(
+        number=number, stamm=stamm, vorgaben=vorgaben, bank_fehler=bank_fehler,
+        vat_id=vat_id, eintrag=customer, nummer_belegt=nummer_belegt,
+    )
+    if fehler:
+        return _render_form(request, db, customer, "", werte, fehler=fehler)
     # ZUERST pruefen, dann erst etwas setzen (wie settings.py / #322-1).
-    ust_fehler = ust_id_maske.uebernehmen(customer, vat_id)
-    if ust_fehler:
-        return _render_form(
-            request, customer, "", {"vat_id": vat_id}, ust_fehler,
-        )
+    # Rueckgabe verworfen: eingaben_pruefen hat dieselbe Pruefung schon bestanden.
+    ust_id_maske.uebernehmen(customer, vat_id)
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
-    kform.bank_speichern(customer, bank_felder)
+    kform.bank_speichern(customer, bank_werte)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         db.refresh(customer)
-        return _render_form(request, customer, "", {},
-                            f"Kundennummer bereits vergeben: {number}")
+        return _render_form(
+            request, db, customer, "", werte,
+            fehler=kform.kundennummer_belegt_fehler(number),
+        )
     if danach_vies:
         return _vies_nach_speichern(db, customer)
-    return RedirectResponse(url="/customers", status_code=303)
+    return RedirectResponse(url=_SPEICHER_OK, status_code=303)
 
 
 def _vies_nach_speichern(db, customer):
@@ -247,23 +269,20 @@ def update_customer(
         raise HTTPException(404, "Kunde nicht gefunden")
     if danach_vies == "1" and bestaetigt != "1":
         raise HTTPException(400, "Einwilligung erforderlich")
-    stamm = dict(
-        name=name, address_line1=address_line1, address_line2=address_line2,
-        zip_code=zip_code, city=city, country=country, email=email,
-        cc_emails=cc_emails, phone=phone, notes=notes, is_active=is_active,
-    )
-    steuer = dict(
+    number = customer_number.strip() or customer.customer_number
+    werte, bank, stamm, steuer, vorgaben = _form_pakete(
+        number=number, name=name, address_line1=address_line1,
+        address_line2=address_line2, zip_code=zip_code, city=city,
+        country=country, vat_id=vat_id, tax_number=tax_number,
         ust_status=ust_status, gutschriftempfaenger=gutschriftempfaenger,
-        tax_number=tax_number,
-    )
-    vorgaben = dict(
-        auftrag_steuer=auftrag_steuer, kopftext=kopftext, fusstext=fusstext,
-        zahlungshinweis=zahlungshinweis, belegsprache_vorgabe=belegsprache_vorgabe,
+        email=email, cc_emails=cc_emails, phone=phone, notes=notes,
+        is_active=is_active, auftrag_steuer=auftrag_steuer, kopftext=kopftext,
+        fusstext=fusstext, zahlungshinweis=zahlungshinweis,
+        belegsprache_vorgabe=belegsprache_vorgabe,
+        bank_iban=bank_iban, bank_bic=bank_bic, bank_name=bank_name,
     )
     return _kunde_aktualisieren(
-        request, db, customer,
-        number=customer_number.strip() or customer.customer_number,
-        bank=kform.bank_felder(bank_iban, bank_bic, bank_name),
+        request, db, customer, number=number, werte=werte, bank=bank,
         stamm=stamm, steuer=steuer, vorgaben=vorgaben, vat_id=vat_id,
         danach_vies=danach_vies == "1",
     )
