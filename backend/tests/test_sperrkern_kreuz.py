@@ -33,14 +33,18 @@ def _kreuz_beleg(pg_session, art: str, *, status="issued"):
 
 
 @pytest.mark.parametrize("art", ["rechnung", "aufstellung"])
-def test_kreuz_inhaltssperre_finalisiert_gleiche_ablehnung(pg_session, art):
-    """Dieselbe Eingabe (Inhaltsfeld aendern) an beiden Belegarten."""
+@pytest.mark.parametrize(
+    "feld,wert",
+    [
+        ("pdf_filename", "nachtraeglich.pdf"),
+        ("archive_until", date(2035, 12, 31)),
+    ],
+)
+def test_kreuz_inhaltssperre_finalisiert_gleiche_ablehnung(pg_session, art, feld, wert):
+    """Dieselbe Eingabe (gemeinsames Inhaltsfeld) an beiden Belegarten."""
     obj, err = _kreuz_beleg(pg_session, art)
-    if art == "rechnung":
-        obj.notes = "nachtraeglich"
-    else:
-        obj.bemerkung = "nachtraeglich"
-    with pytest.raises(err):
+    setattr(obj, feld, wert)
+    with pytest.raises(err, match=r"unveränderlich \(GoBD\).*Feld"):
         pg_session.commit()
     pg_session.rollback()
 
@@ -50,7 +54,7 @@ def test_kreuz_status_issued_nach_draft_verboten(pg_session, art):
     """Dieselbe Eingabe (issued -> draft) an beiden Belegarten."""
     obj, err = _kreuz_beleg(pg_session, art, status="issued")
     obj.status = "draft"
-    with pytest.raises(err):
+    with pytest.raises(err, match="Illegaler Statusübergang"):
         pg_session.commit()
     pg_session.rollback()
 
@@ -60,6 +64,6 @@ def test_kreuz_hard_delete_verboten(pg_session, art):
     """Dieselbe Eingabe (Hard-Delete am Entwurf) an beiden Belegarten."""
     obj, err = _kreuz_beleg(pg_session, art, status="draft")
     pg_session.delete(obj)
-    with pytest.raises(err):
+    with pytest.raises(err, match=r"dürfen nicht gelöscht werden \(GoBD\)"):
         pg_session.commit()
     pg_session.rollback()
