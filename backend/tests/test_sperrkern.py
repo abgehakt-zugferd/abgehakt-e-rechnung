@@ -100,6 +100,67 @@ def test_kreuz_anhaengen_an_finalisierten_beleg_gleiche_ablehnung(pg_session):
     pg_session.rollback()
 
 
+def _position_umhaengen(ziel, pos, weg: str):
+    """Bestehende Position auf Ziel-Rechnung umhaengen: genau ein Weg je Aufruf."""
+    if weg == "append":
+        ziel.items.append(pos)
+    elif weg == "kindseite":
+        pos.invoice = ziel
+    else:
+        raise AssertionError(f"unbekannter Umhaenge-Weg: {weg}")
+
+
+@pytest.mark.parametrize("status", ["issued", "paid", "cancelled"])
+@pytest.mark.parametrize("weg", ["kindseite", "append"])
+def test_position_von_entwurf_in_finalisierte_rechnung_umhaengen_abgewiesen(
+    pg_session, status, weg,
+):
+    """D-3 Folge: Umhaengen IN finalisierte Rechnung muss scheitern (beide Wege)."""
+    entwurf = _invoice_with_item(pg_session, status="draft")
+    final = _invoice_with_item(pg_session, status=status)
+    pos = entwurf.items[0]
+    _position_umhaengen(final, pos, weg)
+    with pytest.raises(InvoiceStateError):
+        pg_session.commit()
+    pg_session.rollback()
+
+
+def test_position_zwischen_entwuerfen_umhaengen_erlaubt(pg_session):
+    """Kontrollfall: ohne finalisierte Seite bleibt Umhaengen erlaubt."""
+    quelle = _invoice_with_item(pg_session, status="draft")
+    ziel = _invoice_with_item(pg_session, status="draft")
+    pos = quelle.items[0]
+    _position_umhaengen(ziel, pos, "kindseite")
+    pg_session.commit()
+    assert pos.invoice_id == ziel.id
+
+
+@pytest.mark.parametrize("status", ["issued", "cancelled"])
+def test_anlage_von_entwurf_in_finalisierte_aufstellung_umhaengen_abgewiesen(
+    pg_session, status,
+):
+    """Gegenstueck: Anlage vom Entwurf auf gestellte/stornierte Aufstellung."""
+    quelle = orm_aufstellung(anlagen=[orm_anlage()])
+    pg_session.add(quelle)
+    pg_session.commit()
+    ziel = orm_aufstellung(
+        status=status,
+        ausstellungsdatum=date(2026, 10, 1),
+        anlagen=[orm_anlage()],
+    )
+    pg_session.add(ziel)
+    pg_session.commit()
+    # Quelle hat abrechnungsbericht; Ziel auch - zweite Quelle frei verschieben.
+    anlage = orm_anlage("zahlungsbericht", sha256="d" * 64)
+    anlage.aufstellung = quelle
+    pg_session.add(anlage)
+    pg_session.commit()
+    anlage.aufstellung = ziel
+    with pytest.raises(AufstellungStateError):
+        pg_session.commit()
+    pg_session.rollback()
+
+
 def test_kreuz_forward_only_umdatieren_gleiche_ablehnung(pg_session):
     """Forward-only-Vermerk umdatieren: Rechnung und Aufstellung lehnen gleich ab."""
     inv = _invoice_with_item(pg_session, status="issued")
