@@ -23,7 +23,7 @@ def _alle_guards() -> list[Path]:
     guards = sorted(
         p for p in SERVICES.glob("*_guard.py") if p.name != "sperrkern.py"
     )
-    assert guards, "keine *_guard.py gefunden — Waechter greift ins Leere"
+    assert guards, "keine *_guard.py gefunden - Waechter greift ins Leere"
     return guards
 
 

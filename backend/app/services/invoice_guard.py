@@ -19,7 +19,6 @@ MUSS vor register_audit_listeners() registriert werden (analog booking_guard):
 wirft der Guard erst nach dem Audit-before_flush, blieben dessen Pending-Einträge
 in session.info liegen und würden als Geister-Audit-Zeilen geschrieben.
 """
-from sqlalchemy import event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
@@ -32,6 +31,15 @@ from app.services.bezahlt_am import (
     parse_bezahlt_am,
 )
 from app.services import sperrkern
+from app.services.sperrkern_beleg import (
+    Belegart,
+    merke_neue,
+    pruefe_dirty_belege,
+    pruefe_hard_delete,
+    pruefe_inhalt,
+    pruefe_statusuebergang,
+    register_beleg_guard,
+)
 from app.services.zahlungsdatum_durchlass import grund_fuer
 from app.zeit import heute
 
@@ -68,11 +76,24 @@ MUTABLE_AFTER_FINALIZE: set[str] = {
 # ordnet neu erzeugte Positionen ihrer neuen (noch nicht committeten) Rechnung zu.
 _NEW_KEY = "_invoice_guard_new_this_txn"
 
-_registered = False
+_register_state: dict = {"ok": False}
 
 
 class InvoiceStateError(RuntimeError):
     """Verstoß gegen die GoBD-Unveränderlichkeit/Statusmaschine der Rechnungen."""
+
+
+RECHNUNG = Belegart(
+    model=Invoice,
+    error_cls=InvoiceStateError,
+    bezeichnung="Rechnung",
+    bezeichnung_plural="Rechnungen",
+    finalized=frozenset(FINALIZED),
+    mutable_after_finalize=frozenset(MUTABLE_AFTER_FINALIZE),
+    allowed_transitions=ALLOWED_TRANSITIONS,
+    new_key=_NEW_KEY,
+    loesch_hinweis="Status 'cancelled' setzen oder Storno erzeugen.",
+)
 
 
 def _guard_item(session: Session, item: InvoiceItem, new_invoices: set) -> None:
@@ -90,13 +111,11 @@ def _guard_item(session: Session, item: InvoiceItem, new_invoices: set) -> None:
 
 
 def _pruefe_statusuebergang(session, obj, old_status, status_hist) -> None:
-    if not status_hist.has_changes():
+    new_status = pruefe_statusuebergang(
+        old_status, status_hist, ALLOWED_TRANSITIONS, InvoiceStateError,
+    )
+    if new_status is None:
         return
-    new_status = status_hist.added[0] if status_hist.added else None
-    if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
-        raise InvoiceStateError(
-            f"Illegaler Statusübergang {old_status!r} → {new_status!r}."
-        )
     # Eine gestellte Gutschrift ist endgueltig (Issue #142): storniert,
     # lebte das Original wieder auf und steckte fest. Die Route sagt
     # vorher freundlich, was stattdessen zu tun ist (storno.pruefe_stornierbar).
@@ -153,43 +172,6 @@ def _pruefe_bezahlt_am(session, obj, old_status, status_hist) -> None:
             )
 
 
-def _pruefe_auftragsschluessel_und_inhalt(obj, old_status) -> None:
-    # Auftragsschluessel-Sperre (Festlegung 12): Nach dem Finalisieren darf
-    # auftragsschluessel_offen nur GELEERT werden (Wert → NULL). Setzen
-    # wuerde einen bereits freigegebenen Beleg wieder sperren — Verwerfen
-    # gibt es dann nicht mehr, der Schluessel bliebe fuer immer blockiert —,
-    # und Aendern wuerde einen zweiten Beleg zum selben Auftrag erlauben,
-    # nachdem der erste bereits gilt. Der Unique-Index schluege im zweiten
-    # Fall trotzdem zu, aber mit HTTP 500 statt einer Meldung. Vor dem
-    # Finalisieren bleibt alles erlaubt: Verwerfen und Zurueckholen
-    # brauchen freie Hand. (Wie bezahlt_am in MUTABLE_AFTER_FINALIZE, damit
-    # das Leeren — Storno-Finalisierung des Originals, manuelles Stornieren
-    # — nicht an der allgemeinen Sperre scheitert.)
-    ao_hist = get_history(obj, "auftragsschluessel_offen")
-    if ao_hist.has_changes() and old_status in FINALIZED:
-        # get_history liefert das Leeren (Wert → NULL) als added=[None];
-        # verboten ist jeder NEUE Wert, erlaubt ist nur None.
-        neuer_wert = ao_hist.added[0] if ao_hist.added else None
-        if neuer_wert is not None:
-            raise InvoiceStateError(
-                "auftragsschluessel_offen darf nach dem Finalisieren nur geleert "
-                "werden — Setzen oder Aendern sperrt einen Auftragsschluessel, "
-                "der schon freigegeben oder von einem anderen Beleg belegt ist."
-            )
-
-    # Inhalt einer finalisierten Rechnung ist unveränderlich
-    if old_status in FINALIZED:
-        for col_attr in obj.__mapper__.column_attrs:
-            key = col_attr.key
-            if key in MUTABLE_AFTER_FINALIZE:
-                continue
-            if get_history(obj, key).has_changes():
-                raise InvoiceStateError(
-                    f"Finalisierte Rechnung ({old_status}) ist unveränderlich (GoBD) — "
-                    f"Feld {key!r} darf nicht geändert werden. Korrektur nur per Storno."
-                )
-
-
 def _pruefe_rechnung_aenderung(session, obj) -> None:
     old_status = sperrkern.vorstatus_ermitteln(
         session, obj, Invoice, InvoiceStateError, "Rechnung",
@@ -215,37 +197,26 @@ def _pruefe_rechnung_aenderung(session, obj) -> None:
         Invoice, InvoiceStateError,
     )
     _pruefe_bezahlt_am(session, obj, old_status, status_hist)
-    _pruefe_auftragsschluessel_und_inhalt(obj, old_status)
+    pruefe_inhalt(
+        obj, old_status,
+        finalized=FINALIZED,
+        mutable_after_finalize=MUTABLE_AFTER_FINALIZE,
+        error_cls=InvoiceStateError,
+        bezeichnung="Rechnung",
+    )
 
 
 def _before_flush(session: Session, flush_context, instances) -> None:
     # 0. In dieser Transaktion neu erzeugte Rechnungen merken (als Objekte, damit
     #    ihre – erst beim Flush vergebene – UUID gelesen werden kann). Ihre Befüllung
     #    über mehrere Flushes hinweg ist Erstellung, kein nachträglicher Eingriff.
-    new_invoices: set = session.info.setdefault(_NEW_KEY, set())
-    for obj in session.new:
-        if isinstance(obj, Invoice):
-            new_invoices.add(obj)
+    new_invoices = merke_neue(session, RECHNUNG)
 
     # 1. Hard-Delete von Rechnungen ist IMMER verboten (GoBD, §14b UStG)
-    for obj in session.deleted:
-        if isinstance(obj, Invoice):
-            raise InvoiceStateError(
-                "Rechnungen dürfen nicht gelöscht werden (GoBD) — "
-                "Status 'cancelled' setzen oder Storno erzeugen."
-            )
+    pruefe_hard_delete(session, RECHNUNG)
 
     # 2. Änderungen an bestehenden Rechnungen prüfen
-    for obj in session.dirty:
-        if not isinstance(obj, Invoice):
-            continue
-        if obj in new_invoices:
-            # Erst in dieser (noch nicht committeten) Transaktion angelegt → Teil der
-            # Erstellung. Unveränderlichkeit greift erst ab dem nächsten Commit.
-            continue
-        if not session.is_modified(obj, include_collections=False):
-            continue
-        _pruefe_rechnung_aenderung(session, obj)
+    pruefe_dirty_belege(session, RECHNUNG, _pruefe_rechnung_aenderung)
 
     # 3. Positionen finalisierter Rechnungen sind ebenfalls unveränderlich —
     #    Ändern (dirty), Löschen (deleted) und Nachschieben (new) sind verboten.
@@ -262,14 +233,4 @@ def _before_flush(session: Session, flush_context, instances) -> None:
 
 def register_invoice_guard() -> None:
     """Guard global an die Session-Klasse hängen. Idempotent."""
-    global _registered
-    if _registered:
-        return
-    event.listen(Session, "before_flush", _before_flush)
-    event.listen(Session, "after_commit", _clear_new_this_txn)
-    event.listen(Session, "after_rollback", _clear_new_this_txn)
-    _registered = True
-
-
-def _clear_new_this_txn(session: Session) -> None:
-    sperrkern.clear_new_this_txn(session, _NEW_KEY)
+    register_beleg_guard(_before_flush, _NEW_KEY, _register_state)

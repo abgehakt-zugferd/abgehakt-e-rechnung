@@ -3,6 +3,8 @@
 Vorstatus, beteiligte Parent-Status (geladenes Ziel, FK, Vorgaenger),
 forward-only-Vermerke und das Aufraeumen der Neu-Merker: eine Implementierung
 je Anforderung, parametrisiert ueber Modell, Fehlerklasse und Belegbezeichnung.
+
+Belegweite Regeln (Inhalt, Statusuebergang, Hard-Delete, Listener): sperrkern_beleg.
 """
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -38,6 +40,26 @@ def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnun
         )
     return prev
 
+def _status_wenn_bekannt(session: Session, model, beleg_id, neue_ids: set) -> str | None:
+    if beleg_id is None or beleg_id in neue_ids:
+        return None
+    return _wert_in_db(session, model, beleg_id, "status")
+
+
+def _vorgaenger_status(session: Session, kind, fk_attr: str, model) -> str | None:
+    """Vorgaenger: DB-Zeile des Kinds zeigt vor dem Flush noch den alten FK."""
+    if getattr(kind, "id", None) is None or not get_history(kind, fk_attr).has_changes():
+        return None
+    kind_t = type(kind).__table__
+    parent_t = model.__table__
+    fk_col = getattr(kind_t.c, fk_attr)
+    return session.execute(
+        select(parent_t.c.status)
+        .join(kind_t, fk_col == parent_t.c.id)
+        .where(kind_t.c.id == kind.id)
+    ).scalar()
+
+
 def beteiligte_status(
     session: Session,
     kind,
@@ -68,34 +90,17 @@ def beteiligte_status(
     # issued), gehoeren Positionsaenderungen noch zur Erstellung; der Speicher
     # zeigte schon den neuen Status und sperrte faelschlich (Storno finalisieren).
     if parent is not None and parent not in neue:
-        pid_ziel = getattr(parent, "id", None)
-        st = (
-            _wert_in_db(session, model, pid_ziel, "status")
-            if pid_ziel is not None else None
-        )
+        st = _status_wenn_bekannt(session, model, getattr(parent, "id", None), set())
         if st is not None:
             statuses.add(st)
 
-    if pid is not None and pid not in neue_ids:
-        st = _wert_in_db(session, model, pid, "status")
-        if st is not None:
-            statuses.add(st)
+    st = _status_wenn_bekannt(session, model, pid, neue_ids)
+    if st is not None:
+        statuses.add(st)
 
-    # Vorgaenger: DB-Zeile des Kinds zeigt vor dem Flush noch den alten FK.
-    if (
-        getattr(kind, "id", None) is not None
-        and get_history(kind, fk_attr).has_changes()
-    ):
-        kind_t = type(kind).__table__
-        parent_t = model.__table__
-        fk_col = getattr(kind_t.c, fk_attr)
-        alt = session.execute(
-            select(parent_t.c.status)
-            .join(kind_t, fk_col == parent_t.c.id)
-            .where(kind_t.c.id == kind.id)
-        ).scalar()
-        if alt is not None:
-            statuses.add(alt)
+    alt = _vorgaenger_status(session, kind, fk_attr, model)
+    if alt is not None:
+        statuses.add(alt)
 
     return statuses
 

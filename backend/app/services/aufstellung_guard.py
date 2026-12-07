@@ -22,7 +22,8 @@ aber GoBD-gebunden wie einer — Entscheidung 8):
     eigene Anlagen sind schon im Entwurf verboten (Festlegung 17).
 
 Gemeinsamer Klebstoff (Vorstatus, Parent-Status, forward-only, Neu-Merker)
-liegt in sperrkern; belegartspezifische Regeln bleiben hier.
+und belegweite Sperren liegen in sperrkern / sperrkern_beleg;
+belegartspezifische Regeln bleiben hier.
 
 Anlagen: Die Anlage einer GESTELLTEN Aufstellung ist unveränderlich, nicht
 loeschbar und nicht nachschiebbar. Das Loeschen einer Anlage ist ausserdem
@@ -36,7 +37,6 @@ invoice_guard): wirft der Guard erst nach dem Audit-before_flush, blieben
 dessen Pending-Einträge in session.info liegen und würden als Geister-
 Audit-Zeilen geschrieben.
 """
-from sqlalchemy import event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
@@ -45,6 +45,15 @@ from app.services.aufstellung_storno_guard import (
     pruefe_storno, pruefe_aufhebung, pruefe_storno_anlage, pruefe_stornobezug,
 )
 from app.services import sperrkern
+from app.services.sperrkern_beleg import (
+    Belegart,
+    merke_neue,
+    pruefe_dirty_belege,
+    pruefe_hard_delete,
+    pruefe_inhalt,
+    pruefe_statusuebergang,
+    register_beleg_guard,
+)
 
 FINALIZED: set[str] = {"issued", "cancelled"}
 
@@ -69,12 +78,25 @@ MUTABLE_AFTER_FINALIZE: set[str] = {
 # Storno einer Rechnung).
 _NEW_KEY = "_aufstellung_guard_new_this_txn"
 
-_registered = False
+_register_state: dict = {"ok": False}
 
 
 class AufstellungStateError(RuntimeError):
     """Verstoß gegen die GoBD-Unveränderlichkeit/Statusmaschine der
     Abrechnungsaufstellung."""
+
+
+AUFSTELLUNG = Belegart(
+    model=Aufstellung,
+    error_cls=AufstellungStateError,
+    bezeichnung="Aufstellung",
+    bezeichnung_plural="Aufstellungen",
+    finalized=frozenset(FINALIZED),
+    mutable_after_finalize=frozenset(MUTABLE_AFTER_FINALIZE),
+    allowed_transitions=ALLOWED_TRANSITIONS,
+    new_key=_NEW_KEY,
+    loesch_hinweis="Korrektur nur durch eine Storno-Zeile.",
+)
 
 
 def _guard_anlage(session: Session, anlage: AufstellungAnlage, neue: set) -> None:
@@ -96,18 +118,11 @@ def _before_flush(session: Session, flush_context, instances) -> None:
             pruefe_storno(session, obj, AufstellungStateError)
         elif isinstance(obj, AufstellungAnlage):
             pruefe_storno_anlage(session, obj, AufstellungStateError)
-    neue: set = session.info.setdefault(_NEW_KEY, set())
-    for obj in session.new:
-        if isinstance(obj, Aufstellung):
-            neue.add(obj)
+    neue = merke_neue(session, AUFSTELLUNG)
 
     # 1. Hard-Delete ist IMMER verboten (GoBD) — Aufstellungen wie Anlagen.
+    pruefe_hard_delete(session, AUFSTELLUNG)
     for obj in session.deleted:
-        if isinstance(obj, Aufstellung):
-            raise AufstellungStateError(
-                "Aufstellungen dürfen nicht gelöscht werden (GoBD) — "
-                "Korrektur nur durch eine Storno-Zeile."
-            )
         if isinstance(obj, AufstellungAnlage):
             raise AufstellungStateError(
                 "Anlagen dürfen nicht gelöscht werden — ihr Platz je Quelle ist "
@@ -116,13 +131,7 @@ def _before_flush(session: Session, flush_context, instances) -> None:
             )
 
     # 2. Änderungen an bestehenden Aufstellungen prüfen.
-    for obj in session.dirty:
-        if not isinstance(obj, Aufstellung) or obj in neue:
-            continue
-        if not session.is_modified(obj, include_collections=False):
-            continue
-
-        _pruefe_aenderung(session, obj)
+    pruefe_dirty_belege(session, AUFSTELLUNG, _pruefe_aenderung)
 
     # 3. Anlagen: Ändern (dirty) und Nachschieben (new) bei finalisierter
     #    Aufstellung verboten; Löschen immer (siehe 1.).
@@ -143,21 +152,18 @@ def _pruefe_aenderung(session, obj):
     )
     status_hist = get_history(obj, "status")
 
-    if status_hist.has_changes():
-        new_status = status_hist.added[0] if status_hist.added else None
-        if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
-            raise AufstellungStateError(
-                f"Illegaler Statusübergang {old_status!r} → {new_status!r}."
-            )
-        if new_status == "cancelled":
-            pruefe_aufhebung(session, obj, AufstellungStateError)
-        # Stellen heisst: mit Ausstellungsdatum. Es ist die einzige
-        # Pflicht, die erst beim Uebergang entsteht — ohne Datum waere
-        # der gestellte Beleg im Archiv undatiert.
-        if new_status == "issued" and obj.ausstellungsdatum is None:
-            raise AufstellungStateError(
-                "Eine Aufstellung lässt sich nur mit Ausstellungsdatum stellen."
-            )
+    new_status = pruefe_statusuebergang(
+        old_status, status_hist, ALLOWED_TRANSITIONS, AufstellungStateError,
+    )
+    if new_status == "cancelled":
+        pruefe_aufhebung(session, obj, AufstellungStateError)
+    # Stellen heisst: mit Ausstellungsdatum. Es ist die einzige
+    # Pflicht, die erst beim Uebergang entsteht — ohne Datum waere
+    # der gestellte Beleg im Archiv undatiert.
+    if new_status == "issued" and obj.ausstellungsdatum is None:
+        raise AufstellungStateError(
+            "Eine Aufstellung lässt sich nur mit Ausstellungsdatum stellen."
+        )
 
     # Versandvermerk forward-only (Muster datev_sent_at, Bauschritt 5a):
     # None → Zeitpunkt erlaubt, danach unveraenderlich.
@@ -166,46 +172,15 @@ def _pruefe_aenderung(session, obj):
         Aufstellung, AufstellungStateError,
     )
 
-    _pruefe_inhalt(obj, old_status)
-
-
-def _pruefe_inhalt(obj, old_status):
-    # Sperre (Festlegung 12): nach dem Finalisieren nur GELEERT werden.
-    ao_hist = get_history(obj, "auftragsschluessel_offen")
-    if ao_hist.has_changes() and old_status in FINALIZED:
-        neuer_wert = ao_hist.added[0] if ao_hist.added else None
-        if neuer_wert is not None:
-            raise AufstellungStateError(
-                "auftragsschluessel_offen darf nach dem Finalisieren nur "
-                "geleert werden — Setzen oder Aendern sperrt einen "
-                "Auftragsschluessel, der schon freigegeben oder von einem "
-                "anderen Beleg belegt ist."
-            )
-
-    # Inhalt einer finalisierten Aufstellung ist unveränderlich
-    if old_status in FINALIZED:
-        for col_attr in obj.__mapper__.column_attrs:
-            key = col_attr.key
-            if key in MUTABLE_AFTER_FINALIZE:
-                continue
-            if get_history(obj, key).has_changes():
-                raise AufstellungStateError(
-                    f"Finalisierte Aufstellung ({old_status}) ist unveränderlich "
-                    f"(GoBD) — Feld {key!r} darf nicht geändert werden. "
-                    "Korrektur nur per Storno."
-                )
-
-
-def _clear_new_this_txn(session: Session) -> None:
-    sperrkern.clear_new_this_txn(session, _NEW_KEY)
+    pruefe_inhalt(
+        obj, old_status,
+        finalized=FINALIZED,
+        mutable_after_finalize=MUTABLE_AFTER_FINALIZE,
+        error_cls=AufstellungStateError,
+        bezeichnung="Aufstellung",
+    )
 
 
 def register_aufstellung_guard() -> None:
     """Guard global an die Session-Klasse hängen. Idempotent."""
-    global _registered
-    if _registered:
-        return
-    event.listen(Session, "before_flush", _before_flush)
-    event.listen(Session, "after_commit", _clear_new_this_txn)
-    event.listen(Session, "after_rollback", _clear_new_this_txn)
-    _registered = True
+    register_beleg_guard(_before_flush, _NEW_KEY, _register_state)
