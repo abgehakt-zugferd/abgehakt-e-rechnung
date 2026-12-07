@@ -15,7 +15,7 @@
            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
            {% if msg %}aria-invalid="true" aria-describedby="{{ name }}-fehler"{% endif %}
            {% if erstes == name %}autofocus{% endif %}>
-    {% if msg %}<p id="{{ name }}-fehler" style="margin-top:6px; color:var(--pink); font-family:'VT323',monospace; font-size:var(--fs-gross);">{{ msg }}</p>{% endif %}
+    {{ fehlerzeile(name, fehler) }}
     {% if hilfe %}<p class="hilfe" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -28,7 +28,7 @@
               {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
               {% if msg %}aria-invalid="true" aria-describedby="{{ name }}-fehler"{% endif %}
               {% if erstes == name %}autofocus{% endif %}>{{ werte.get(name, '') or '' }}</textarea>
-    {% if msg %}<p id="{{ name }}-fehler" style="margin-top:6px; color:var(--pink); font-family:'VT323',monospace; font-size:var(--fs-gross);">{{ msg }}</p>{% endif %}
+    {{ fehlerzeile(name, fehler) }}
     {% if hilfe %}<p class="hilfe" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
 </div>
 {% endmacro %}

@@ -11,15 +11,19 @@ from app.services.ust_id_pruefung import (
 )
 
 
+def _normalisiert(roh: str | None) -> str | None:
+    """Die eine Lesart der Eingabe fuer pruefen und uebernehmen; leer heisst None."""
+    return normalisiere_ust_id(roh) if (roh or "").strip() else None
+
+
 def pruefen(eintrag, roh: str | None) -> str | None:
     """Nebenwirkungsfreie Pruefung. Fehlermeldung oder None."""
-    neu = normalisiere_ust_id(roh) if (roh or "").strip() else None
-    if neu:
-        fmt = pruefe_ust_id_format(neu)
-        if fmt:
-            return fmt
+    neu = _normalisiert(roh)
     if not neu:
         return None
+    fmt = pruefe_ust_id_format(neu)
+    if fmt:
+        return fmt
     alt = eintrag.vat_id
     # Landesformat nur bei Aenderung: sonst blockiert eine alte, falsch
     # geschriebene Bestandsnummer jede reine Adressaenderung (#314).
@@ -33,7 +37,7 @@ def uebernehmen(eintrag, roh: str | None) -> str | None:
     meldung = pruefen(eintrag, roh)
     if meldung:
         return meldung
-    neu = normalisiere_ust_id(roh) if (roh or "").strip() else None
+    neu = _normalisiert(roh)
     if not neu:
         zuruecksetzen(eintrag)
         eintrag.vat_id = None
