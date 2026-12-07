@@ -80,10 +80,10 @@ class AufstellungStateError(RuntimeError):
 def _guard_anlage(session: Session, anlage: AufstellungAnlage, neue: set) -> None:
     """Anlagen: einer finalisierten Aufstellung unveraenderlich (Aendern,
     Nachschieben); das Loeschen regelt Punkt 1 in _before_flush unbedingt."""
-    if sperrkern.parent_status(
+    if sperrkern.beteiligte_status(
         session, anlage, neue,
         parent_attr="aufstellung", fk_attr="aufstellung_id", model=Aufstellung,
-    ) in FINALIZED:
+    ) & FINALIZED:
         raise AufstellungStateError(
             "Anlagen einer gestellten oder stornierten Aufstellung sind "
             "unveränderlich (GoBD) — Korrektur nur per Storno."

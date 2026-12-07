@@ -1,12 +1,19 @@
 """Gemeinsamer GoBD-Sperrkern fuer Rechnung und Aufstellung.
 
-Vorstatus, Parent-Status (geladener Parent vor Flush), forward-only-Vermerke
-und das Aufraeumen der Neu-Merker: eine Implementierung je Anforderung,
-parametrisiert ueber Modell, Fehlerklasse und Belegbezeichnung.
+Vorstatus, beteiligte Parent-Status (geladenes Ziel, FK, Vorgaenger),
+forward-only-Vermerke und das Aufraeumen der Neu-Merker: eine Implementierung
+je Anforderung, parametrisiert ueber Modell, Fehlerklasse und Belegbezeichnung.
 """
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
+
+
+def _status_in_db(session: Session, model, beleg_id) -> str | None:
+    """Status eines Belegs aus der Datenbank (eine Stelle fuer alle Lookups)."""
+    return session.execute(
+        select(model.__table__.c.status).where(model.__table__.c.id == beleg_id)
+    ).scalar()
 
 
 def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnung: str) -> str:
@@ -18,9 +25,7 @@ def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnun
         return obj.status
     # Status geändert, aber kein Vorwert in der History (Attribut war nie geladen)
     # → aus der DB nachladen; fail-closed, wenn das nicht gelingt.
-    prev = session.execute(
-        select(model.__table__.c.status).where(model.__table__.c.id == obj.id)
-    ).scalar()
+    prev = _status_in_db(session, model, obj.id)
     if prev is None:
         raise error_cls(
             f"Vorheriger Status von {belegbezeichnung} {obj.id} konnte nicht ermittelt "
@@ -29,7 +34,7 @@ def vorstatus_ermitteln(session: Session, obj, model, error_cls, belegbezeichnun
     return prev
 
 
-def parent_status(
+def beteiligte_status(
     session: Session,
     kind,
     neue: set,
@@ -37,42 +42,48 @@ def parent_status(
     parent_attr: str,
     fk_attr: str,
     model,
-) -> str | None:
-    """Committeten Status des zugehoerigen Belegs, oder None, wenn das Kind zu
-    einem in DIESER Transaktion neu erzeugten Beleg gehoert (dann ist die Anlage
-    Teil der Erstellung und der Guard greift nicht).
+) -> set[str]:
+    """Status aller Belege, die an dieser Kind-Aenderung beteiligt sind.
 
-    Erst das Parent-OBJEKT fragen: Fuer ein in diesem Flush NEU angehaengtes
-    Kind (`kind.parent = beleg` bzw. Collection-Append mit back_populates) ist
-    der FK vor dem Flush oft noch None; er wird erst beim Assemblieren gesetzt.
-    Der Status steht trotzdem am schon geladenen Parent.
+    Gesperrt sobald irgendeiner finalisiert ist: geladener Parent (Ziel),
+    aktueller FK-Beleg, Vorgaenger aus der DB-Zeile des Kinds. In DIESER
+    Transaktion neu erzeugte Belege werden ausgelassen (Storno-Erstellung).
 
-    Zeigen geladene Beziehung und FK auf verschiedene Belege (Umhaengen per
-    Collection, #120), zaehlt der FK: er traegt noch den Alt-Parent, dessen
-    Finalisierung die Sperre ausloest, waehrend die Beziehung schon auf dem
-    neuen Parent steht und get_history(fk) leer sein kann.
+    `item.invoice_id` traegt nach einer Aenderung schon den neuen Wert (#120).
+    Der alte wird aus der Datenbank gelesen, nicht aus der History: die ist leer,
+    wenn das Attribut vor dem Setzen nie geladen war. Zeigen geladene Beziehung
+    und FK auf verschiedene Belege (Umhaengen per Collection), zaehlen beide.
     """
+    statuses: set[str] = set()
     parent = kind.__dict__.get(parent_attr)
     pid = getattr(kind, fk_attr)
-    if parent is not None:
-        if parent in neue:
-            return None
-        if (
-            pid is not None
-            and getattr(parent, "id", None) is not None
-            and pid != parent.id
-        ):
-            return session.execute(
-                select(model.__table__.c.status).where(model.__table__.c.id == pid)
-            ).scalar()
-        return parent.status
-    # Parent nicht im Objekt geladen: FK gegen DB lesen; ein in DIESEN
-    # Flush noch nicht geschriebener neuer Beleg hat dort noch keine Zeile.
-    if pid is None or pid in {p.id for p in neue if p.id is not None}:
-        return None
-    return session.execute(
-        select(model.__table__.c.status).where(model.__table__.c.id == pid)
-    ).scalar()
+    neue_ids = {p.id for p in neue if p.id is not None}
+
+    if parent is not None and parent not in neue:
+        statuses.add(parent.status)
+
+    if pid is not None and pid not in neue_ids:
+        st = _status_in_db(session, model, pid)
+        if st is not None:
+            statuses.add(st)
+
+    # Vorgaenger: DB-Zeile des Kinds zeigt vor dem Flush noch den alten FK.
+    if (
+        getattr(kind, "id", None) is not None
+        and get_history(kind, fk_attr).has_changes()
+    ):
+        kind_t = type(kind).__table__
+        parent_t = model.__table__
+        fk_col = getattr(kind_t.c, fk_attr)
+        alt = session.execute(
+            select(parent_t.c.status)
+            .join(kind_t, fk_col == parent_t.c.id)
+            .where(kind_t.c.id == kind.id)
+        ).scalar()
+        if alt is not None:
+            statuses.add(alt)
+
+    return statuses
 
 
 def pruefe_forward_only(
