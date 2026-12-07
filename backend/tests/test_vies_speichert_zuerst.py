@@ -42,14 +42,8 @@ class ViesAttrappe:
 
 
 @pytest.fixture
-def vies_kunde(monkeypatch):
-    a = ViesAttrappe()
-    monkeypatch.setattr("app.services.ust_id_maske.pruefe_ust_id_vies", a)
-    return a
-
-
-@pytest.fixture
-def vies_firma(monkeypatch):
+def vies(monkeypatch):
+    """Eine Attrappe fuer Kunde UND Firma: beide pruefen ueber ust_id_maske.vies_pruefen."""
     a = ViesAttrappe()
     monkeypatch.setattr("app.services.ust_id_maske.pruefe_ust_id_vies", a)
     return a
@@ -82,7 +76,7 @@ def _lade(pg_session, kunde_id):
 
 
 def test_speichern_und_pruefen_speichert_ganzes_formular_dann_vies(
-    client, pg_session, vies_kunde,
+    client, pg_session, vies,
 ):
     kunde = _kunde(pg_session)
     r = client.post(
@@ -97,11 +91,11 @@ def test_speichern_und_pruefen_speichert_ganzes_formular_dann_vies(
     assert k.vat_id == UST_DE_PROBE_2
     assert k.vat_id_checked_at is not None
     assert k.vat_id_check_valid is True
-    assert vies_kunde.aufrufe == [(UST_DE_PROBE_2, "Kunde GmbH")]
+    assert vies.aufrufe == [(UST_DE_PROBE_2, "Kunde GmbH")]
 
 
 def test_ohne_einwilligung_nichts_gespeichert_keine_verbindung(
-    client, pg_session, vies_kunde,
+    client, pg_session, vies,
 ):
     kunde = _kunde(pg_session)
     r = client.post(
@@ -111,11 +105,11 @@ def test_ohne_einwilligung_nichts_gespeichert_keine_verbindung(
     k = _lade(pg_session, kunde.id)
     assert k.country == "DE"
     assert k.vat_id == UST_DE_PROBE
-    assert vies_kunde.aufrufe == []
+    assert vies.aufrufe == []
 
 
 def test_formularfehler_keine_abfrage_eingaben_bleiben_im_formular(
-    client, pg_session, vies_kunde,
+    client, pg_session, vies,
 ):
     kunde = _kunde(pg_session)
     r = client.post(
@@ -123,20 +117,20 @@ def test_formularfehler_keine_abfrage_eingaben_bleiben_im_formular(
         data=_kundenformular(cc_emails="kein-mailadresse", danach_vies="1", bestaetigt="1"),
     )
     assert r.status_code == 200
-    assert vies_kunde.aufrufe == []
+    assert vies.aufrufe == []
     k = _lade(pg_session, kunde.id)
     assert k.country == "DE"
     assert k.vat_id_checked_at is None
 
 
 def test_normales_speichern_ohne_danach_vies_ruft_vies_nicht(
-    client, pg_session, vies_kunde,
+    client, pg_session, vies,
 ):
     kunde = _kunde(pg_session)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=_kundenformular())
     assert r.status_code == 303
     assert r.headers["location"] == "/customers"
-    assert vies_kunde.aufrufe == []
+    assert vies.aufrufe == []
 
 
 def _firmenformular(**over):
@@ -155,7 +149,7 @@ def _firma(pg_session):
     return pg_session.query(Company).filter(Company.id == 1).one()
 
 
-def test_firma_speichern_und_pruefen(client, pg_session, vies_firma):
+def test_firma_speichern_und_pruefen(client, pg_session, vies):
     r = client.post(
         "/settings/firma", data=_firmenformular(danach_vies="1", bestaetigt="1"),
     )
@@ -164,10 +158,10 @@ def test_firma_speichern_und_pruefen(client, pg_session, vies_firma):
     assert f.address_line1 == "Neue Strasse 5"
     assert f.vat_id == UST_DE_PROBE_2
     assert f.vat_id_check_valid is True
-    assert vies_firma.aufrufe == [(UST_DE_PROBE_2, "Eigene GmbH")]
+    assert vies.aufrufe == [(UST_DE_PROBE_2, "Eigene GmbH")]
 
 
-def test_firma_ohne_einwilligung_nichts_gespeichert(client, pg_session, vies_firma):
+def test_firma_ohne_einwilligung_nichts_gespeichert(client, pg_session, vies):
     client.post("/settings/firma", data=_firmenformular(address_line1="Alt 1"))
     r = client.post(
         "/settings/firma",
@@ -175,13 +169,30 @@ def test_firma_ohne_einwilligung_nichts_gespeichert(client, pg_session, vies_fir
     )
     assert r.status_code == 400
     assert _firma(pg_session).address_line1 == "Alt 1"
-    assert vies_firma.aufrufe == []
+    assert vies.aufrufe == []
 
 
-def test_firma_formularfehler_keine_abfrage(client, pg_session, vies_firma):
+def test_firma_formularfehler_keine_abfrage(client, pg_session, vies):
     r = client.post(
         "/settings/firma",
         data=_firmenformular(bank_iban="DE00", danach_vies="1", bestaetigt="1"),
     )
     assert r.status_code == 200
-    assert vies_firma.aufrufe == []
+    assert vies.aufrufe == []
+
+
+def test_kunde_und_firma_pruefen_ueber_denselben_weg(client, pg_session, vies):
+    """Kreuztest (D-1): EINE Attrappe sieht beide Pruefungen. Ruft eine Maske VIES an
+    ust_id_maske.vies_pruefen vorbei auf, fehlt ihr Aufruf hier."""
+    kunde = _kunde(pg_session)
+    client.post(
+        f"/customers/{kunde.id}/bearbeiten",
+        data=_kundenformular(danach_vies="1", bestaetigt="1"),
+    )
+    client.post(
+        "/settings/firma", data=_firmenformular(danach_vies="1", bestaetigt="1"),
+    )
+    assert vies.aufrufe == [
+        (UST_DE_PROBE_2, "Kunde GmbH"),
+        (UST_DE_PROBE_2, "Eigene GmbH"),
+    ]
