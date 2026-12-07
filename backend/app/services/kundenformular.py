@@ -7,7 +7,7 @@ from app.models.customer import Customer
 from app.services import empfaenger
 from app.services import ust_id_maske
 from app.services.adresse import bereinige_adresszeile2
-from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
+from app.services.bankverbindung import bank_feldfehler
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
 from app.services.steuerstatus import (
@@ -68,13 +68,7 @@ def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, di
         "bank_bic": bank_bic,
         "bank_name": bank_name,
     }
-    fehler: dict[str, str] = {}
-    iban_fehler = pruefe_iban(bank_iban)
-    if iban_fehler:
-        fehler["bank_iban"] = iban_fehler
-    bic_fehler = pruefe_bic(bank_bic)
-    if bic_fehler:
-        fehler["bank_bic"] = bic_fehler
+    fehler = bank_feldfehler(bank_iban, bank_bic)
     if fehler:
         return roh, fehler
     return {
@@ -82,12 +76,6 @@ def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, di
         "bank_bic": bank_bic,
         "bank_name": bank_name.strip(),
     }, {}
-
-
-def bank_speichern(customer: Customer, felder: dict) -> None:
-    customer.bank_iban = normalisiere_iban(felder.get("bank_iban"))
-    customer.bank_bic = normalisiere_bic(felder.get("bank_bic"))
-    customer.bank_name = (felder.get("bank_name") or "").strip() or None
 
 
 def stammdaten_setzen(

@@ -12,7 +12,7 @@ from app.laender import land_pruefen, normalisiere_land
 from app.models.company import Company
 from app.services import ust_id_maske
 from app.services.adresse import bereinige_adresszeile2
-from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
+from app.services.bankverbindung import bank_feldfehler, bank_uebernehmen
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
 from app.services.invoice_number import pruefe_praefix
@@ -162,10 +162,7 @@ def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
         werte["kst_satz_percent"], werte["soli_auf_kst_percent"],
         werte["gewerbe_hebesatz"],
     ))
-    if (meldung := pruefe_iban(werte["bank_iban"])):
-        fehler["bank_iban"] = meldung
-    if (meldung := pruefe_bic(werte["bank_bic"])):
-        fehler["bank_bic"] = meldung
+    fehler.update(bank_feldfehler(werte["bank_iban"], werte["bank_bic"]))
     if not werte["payment_terms_default"].strip():
         fehler["payment_terms_default"] = ZAHLUNG_PFLICHT
     if not werte["payment_terms_default_en"].strip():
@@ -196,9 +193,7 @@ def speichern(company: Company, werte: dict) -> str | None:
     company.email = werte["email"].strip() or None
     company.phone = werte["phone"].strip() or None
     company.contact_name = werte["contact_name"].strip() or None
-    company.bank_iban = normalisiere_iban(werte["bank_iban"])
-    company.bank_bic = normalisiere_bic(werte["bank_bic"])
-    company.bank_name = werte["bank_name"].strip() or None
+    bank_uebernehmen(company, werte)
     company.rechtsform = werte["rechtsform"]
     company.sitz = werte["sitz"].strip() or None
     company.registergericht = werte["registergericht"].strip() or None
