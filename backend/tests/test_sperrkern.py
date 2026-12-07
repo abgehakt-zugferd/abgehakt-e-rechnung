@@ -55,12 +55,28 @@ def test_position_an_entwurf_anhaengen_erlaubt(pg_session):
     assert len(inv.items) == 2
 
 
-@pytest.mark.parametrize("status", ["issued", "cancelled"])
-def test_anlage_an_finalisierte_aufstellung_anhaengen_abgewiesen(pg_session, status):
-    """Gegenstueck zur Rechnung: Kindseite (anlage.aufstellung = …). Heute schon gruen.
+def _anlage_anhaengen(a, weg: str):
+    """Eine neue Anlage an die Aufstellung haengen: genau ein Weg je Aufruf."""
+    neu = orm_anlage("zahlungsbericht", sha256="c" * 64)
+    if weg == "append":
+        a.anlagen.append(neu)
+    elif weg == "extend":
+        a.anlagen.extend([neu])
+    elif weg == "kindseite":
+        neu.aufstellung = a
+        return neu
+    else:
+        raise AssertionError(f"unbekannter Anhaenge-Weg: {weg}")
+    return neu
 
-    append/extend ueber a.anlagen setzt am Kind weder Beziehung noch FK, weil die
-    Parent-relationship kein back_populates hat (aufstellung.py); ausserhalb D-3.
+
+@pytest.mark.parametrize("status", ["issued", "cancelled"])
+@pytest.mark.parametrize("weg", ["append", "kindseite", "extend"])
+def test_anlage_an_finalisierte_aufstellung_anhaengen_abgewiesen(pg_session, status, weg):
+    """Gegenstueck zur Rechnung: Anhaengen ueber append/extend/Kindseite sperren.
+
+    Ohne back_populates am Parent setzt append/extend am Kind weder Beziehung
+    noch FK vor dem Flush; die Sperre muss trotzdem greifen (GoBD, D-3).
     """
     a = orm_aufstellung(
         status=status,
@@ -69,12 +85,22 @@ def test_anlage_an_finalisierte_aufstellung_anhaengen_abgewiesen(pg_session, sta
     )
     pg_session.add(a)
     pg_session.commit()
-    neu = orm_anlage("zahlungsbericht", sha256="c" * 64)
-    neu.aufstellung = a
-    pg_session.add(neu)
+    neu = _anlage_anhaengen(a, weg)
+    if weg == "kindseite":
+        pg_session.add(neu)
     with pytest.raises(AufstellungStateError):
         pg_session.commit()
     pg_session.rollback()
+
+
+def test_anlage_an_entwurf_anhaengen_erlaubt(pg_session):
+    """Kontrollfall: an draft darf eine Anlage angehaengt werden."""
+    a = orm_aufstellung(anlagen=[orm_anlage()])
+    pg_session.add(a)
+    pg_session.commit()
+    _anlage_anhaengen(a, "append")
+    pg_session.commit()
+    assert len(a.anlagen) == 2
 
 
 def test_kreuz_anhaengen_an_finalisierten_beleg_gleiche_ablehnung(pg_session):
@@ -92,9 +118,7 @@ def test_kreuz_anhaengen_an_finalisierten_beleg_gleiche_ablehnung(pg_session):
     )
     pg_session.add(a)
     pg_session.commit()
-    neu = orm_anlage("zahlungsbericht", sha256="c" * 64)
-    neu.aufstellung = a
-    pg_session.add(neu)
+    _anlage_anhaengen(a, "append")
     with pytest.raises(AufstellungStateError):
         pg_session.commit()
     pg_session.rollback()
@@ -106,6 +130,18 @@ def _position_umhaengen(ziel, pos, weg: str):
         ziel.items.append(pos)
     elif weg == "kindseite":
         pos.invoice = ziel
+    else:
+        raise AssertionError(f"unbekannter Umhaenge-Weg: {weg}")
+
+
+def _anlage_umhaengen(ziel, anlage, weg: str):
+    """Bestehende Anlage auf Ziel-Aufstellung umhaengen: genau ein Weg je Aufruf."""
+    if weg == "append":
+        ziel.anlagen.append(anlage)
+    elif weg == "kindseite":
+        anlage.aufstellung = ziel
+    elif weg == "fk":
+        anlage.aufstellung_id = ziel.id
     else:
         raise AssertionError(f"unbekannter Umhaenge-Weg: {weg}")
 
@@ -135,14 +171,25 @@ def test_position_zwischen_entwuerfen_umhaengen_erlaubt(pg_session):
     assert pos.invoice_id == ziel.id
 
 
-@pytest.mark.parametrize("status", ["issued", "cancelled"])
-def test_anlage_von_entwurf_in_finalisierte_aufstellung_umhaengen_abgewiesen(
-    pg_session, status,
-):
-    """Gegenstueck: Anlage vom Entwurf auf gestellte/stornierte Aufstellung."""
+def _anlage_an_entwurf_mit_freier_quelle(pg_session):
+    """Quelle mit abrechnungsbericht; zusaetzliche zahlungsbericht-Anlage zum Verschieben."""
     quelle = orm_aufstellung(anlagen=[orm_anlage()])
     pg_session.add(quelle)
     pg_session.commit()
+    anlage = orm_anlage("zahlungsbericht", sha256="d" * 64)
+    anlage.aufstellung = quelle
+    pg_session.add(anlage)
+    pg_session.commit()
+    return quelle, anlage
+
+
+@pytest.mark.parametrize("status", ["issued", "cancelled"])
+@pytest.mark.parametrize("weg", ["kindseite", "append", "fk"])
+def test_anlage_von_entwurf_in_finalisierte_aufstellung_umhaengen_abgewiesen(
+    pg_session, status, weg,
+):
+    """Gegenstueck: Anlage vom Entwurf auf gestellte/stornierte Aufstellung."""
+    _quelle, anlage = _anlage_an_entwurf_mit_freier_quelle(pg_session)
     ziel = orm_aufstellung(
         status=status,
         ausstellungsdatum=date(2026, 10, 1),
@@ -150,15 +197,21 @@ def test_anlage_von_entwurf_in_finalisierte_aufstellung_umhaengen_abgewiesen(
     )
     pg_session.add(ziel)
     pg_session.commit()
-    # Quelle hat abrechnungsbericht; Ziel auch - zweite Quelle frei verschieben.
-    anlage = orm_anlage("zahlungsbericht", sha256="d" * 64)
-    anlage.aufstellung = quelle
-    pg_session.add(anlage)
-    pg_session.commit()
-    anlage.aufstellung = ziel
+    _anlage_umhaengen(ziel, anlage, weg)
     with pytest.raises(AufstellungStateError):
         pg_session.commit()
     pg_session.rollback()
+
+
+def test_anlage_zwischen_entwuerfen_umhaengen_erlaubt(pg_session):
+    """Kontrollfall: Anlage zwischen zwei Entwuerfen umhaengen bleibt erlaubt."""
+    _quelle, anlage = _anlage_an_entwurf_mit_freier_quelle(pg_session)
+    ziel = orm_aufstellung(anlagen=[orm_anlage()])
+    pg_session.add(ziel)
+    pg_session.commit()
+    _anlage_umhaengen(ziel, anlage, "append")
+    pg_session.commit()
+    assert anlage.aufstellung_id == ziel.id
 
 
 def test_kreuz_forward_only_umdatieren_gleiche_ablehnung(pg_session):
