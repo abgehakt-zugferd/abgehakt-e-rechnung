@@ -15,9 +15,13 @@
 
   Wache: tests/test_laender.py
 #}
-{% macro land_auswahl(name, gewaehlt, liste=LAENDER) %}
+{% macro land_auswahl(name, gewaehlt, liste=LAENDER, id=None, aria_invalid=false, aria_describedby=None, autofocus=false) %}
 {% set bekannte_codes = liste | map(attribute=0) | list %}
-<select name="{{ name }}" class="input">
+<select name="{{ name }}" class="input"
+        {% if id %}id="{{ id }}"{% endif %}
+        {% if aria_invalid %}aria-invalid="true"{% endif %}
+        {% if aria_describedby %}aria-describedby="{{ aria_describedby }}"{% endif %}
+        {% if autofocus %}autofocus{% endif %}>
     {% for code, bezeichnung in liste %}
     <option value="{{ code }}" {% if gewaehlt == code %}selected{% endif %}>{{ bezeichnung }} ({{ code }})</option>
     {% endfor %}
