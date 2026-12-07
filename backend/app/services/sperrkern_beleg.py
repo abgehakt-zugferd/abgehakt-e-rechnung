@@ -3,6 +3,9 @@
 Eine Implementierung je Anforderung, parametrisiert ueber Belegart. Kind- und
 belegartspezifische Regeln (Positionen, Anlagen, bezahlt_am, Storno) bleiben
 in den Guards.
+
+Kein Re-Export aus sperrkern.py: dieses Modul importiert clear_new_this_txn
+von dort; ein Rueckimport in sperrkern waere ein Zirkel beim Laden.
 """
 from __future__ import annotations
 
