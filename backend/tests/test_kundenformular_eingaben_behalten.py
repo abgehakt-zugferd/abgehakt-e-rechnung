@@ -22,6 +22,7 @@ from tests.probe_daten import (
     STEUER_PROBE_ZEHN,
     UST_DE_PROBE,
     UST_DE_PROBE_2,
+    UST_DE_PROBE_3,
 )
 
 NAME_ALT = "Probe Bestand GmbH"
@@ -225,8 +226,11 @@ def test_erfolgreiches_speichern_redirect_und_gespeichert(client, pg_session):
 
 
 def test_get_und_post_fehler_zeigen_vies_anfragerzeile(client, pg_session):
-    """325-1: Firmen-USt-IdNr. im VIES-Dialog auch nach POST-Fehler."""
-    kunde = _kunde(pg_session)
+    """325-1: Firmen-USt-IdNr. im VIES-Dialog auch nach POST-Fehler.
+
+    Firma (conftest DE123456789), Bestand (PROBE_3) und Eingabe (PROBE_2)
+    unterscheiden sich: nur so faellt auf, wenn der Anfrager aus dem Kunden kaeme."""
+    kunde = _kunde(pg_session, vat_id=UST_DE_PROBE_3)
     get = client.get(f"/customers/{kunde.id}/bearbeiten")
     assert get.status_code == 200
     assert _ANFRAGER_MIT_NUMMER in get.text
