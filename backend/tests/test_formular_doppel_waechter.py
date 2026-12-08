@@ -63,3 +63,16 @@ def test_anschrift_pflichtfelder_nur_in_adresse():
         if muster.search(text):
             treffer.append(pfad.relative_to(_APP).as_posix())
     assert treffer == ["services/adresse.py"], treffer
+
+
+def test_anschrift_pflicht_nur_von_anschrift_pruefen_geurteilt():
+    """332-1: Ob die Anschrift vollstaendig ist, urteilt nur
+    adresse.anschrift_pruefen; niemand sonst prueft die Pflichtfelder per strip()."""
+    treffer = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        if pfad.relative_to(_APP).as_posix() == "services/adresse.py":
+            continue
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if "ANSCHRIFT_PFLICHTFELDER" in z and ".strip()" in z:
+                treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
+    assert treffer == [], treffer
