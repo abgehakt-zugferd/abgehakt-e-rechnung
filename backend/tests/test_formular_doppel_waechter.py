@@ -76,3 +76,32 @@ def test_anschrift_pflicht_nur_von_anschrift_pruefen_geurteilt():
             if "ANSCHRIFT_PFLICHTFELDER" in z and ".strip()" in z:
                 treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
     assert treffer == [], treffer
+
+
+# Nur die vier Anschrift-Pflichtfelder, nicht bank_name/contact_name/vat_id_vies_name.
+_ANSCHRIFT_NOT = re.compile(
+    r"\bnot\s+\w+\.(?:address_line1|zip_code|city|name)\b",
+)
+
+
+def test_anschrift_not_pruefung_nur_ueber_adresse():
+    """332-2: Pruefregeln und Ersteinrichtung pruefen Anschrift nicht per
+    `not obj.feld`, sondern ueber die eine Stelle in services/adresse.py."""
+    bereiche = [
+        _APP / "services" / "pruefregeln",
+        _APP / "services" / "ersteinrichtung.py",
+    ]
+    treffer = []
+    for bereich in bereiche:
+        pfade = (
+            sorted(bereich.rglob("*.py"))
+            if bereich.is_dir()
+            else [bereich]
+        )
+        for pfad in pfade:
+            for z in _py_zeilen_ohne_kommentar(pfad):
+                if _ANSCHRIFT_NOT.search(z):
+                    treffer.append(
+                        f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}"
+                    )
+    assert treffer == [], treffer
