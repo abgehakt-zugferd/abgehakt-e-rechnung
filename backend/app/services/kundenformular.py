@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from app.laender import land_pruefen as _land_pruefen, normalisiere_land
+from app.laender import land_pruefen as _land_pruefen
 from app.models.customer import Customer
 from app.services import empfaenger
 from app.services import ust_id_maske
-from app.services.adresse import bereinige_adresszeile2
+from app.services.adresse import anschrift_uebernehmen
 from app.services.bankverbindung import bank_feldfehler
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
@@ -62,20 +62,13 @@ def vorgaben_speichern(
 
 
 def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, dict[str, str]]:
-    """Normalisiert Bankfelder oder liefert Rohwerte + Feldfehler."""
-    roh = {
-        "bank_iban": bank_iban,
-        "bank_bic": bank_bic,
-        "bank_name": bank_name,
-    }
+    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung)."""
     fehler = bank_feldfehler(bank_iban, bank_bic)
-    if fehler:
-        return roh, fehler
     return {
         "bank_iban": bank_iban,
         "bank_bic": bank_bic,
-        "bank_name": bank_name.strip(),
-    }, {}
+        "bank_name": bank_name if fehler else bank_name.strip(),
+    }, fehler
 
 
 def stammdaten_setzen(
@@ -93,15 +86,12 @@ def stammdaten_setzen(
     notes: str,
     is_active: str,
 ) -> None:
-    customer.name = name.strip()
-    customer.address_line1 = address_line1.strip()
-    customer.address_line2 = bereinige_adresszeile2(name, address_line2)
-    customer.zip_code = zip_code.strip()
-    customer.city = city.strip()
-    customer.country = normalisiere_land(country)
-    customer.email = email.strip() or None
+    anschrift_uebernehmen(customer, {
+        "name": name, "address_line1": address_line1,
+        "address_line2": address_line2, "zip_code": zip_code,
+        "city": city, "country": country, "email": email, "phone": phone,
+    })
     customer.cc_emails = empfaenger.normalisiere(cc_emails) or None
-    customer.phone = phone.strip() or None
     customer.notes = notes.strip() or None
     customer.is_active = (is_active == "1")
 

@@ -79,23 +79,65 @@ def _gewerbe_hebesatz(company: Company | None) -> int:
     return gewerbe_hebesatz(company)
 
 
-def pruefe_eingaben(
+def _prozent_feld(
+    roh: str, *, begriff: str, mini: Decimal, maxi: Decimal,
+) -> tuple[Decimal | None, str | None]:
+    """Ein Prozentfeld: Zahl inkl. NaN/Infinity ablehnen, dann Bereich."""
+    try:
+        wert = Decimal(roh.replace(",", ".").strip())
+    except (ArithmeticError, ValueError):
+        return None, f"{begriff} muss eine Zahl sein."
+    # NaN/sNaN/Infinity: Decimal nimmt sie an; Vergleich wuerde InvalidOperation.
+    if not wert.is_finite():
+        return None, f"{begriff} muss eine Zahl sein."
+    if not (mini <= wert <= maxi):
+        return None, f"{begriff} muss zwischen {mini} und {maxi} % liegen."
+    return wert, None
+
+
+def _hebesatz_feld(roh: str) -> tuple[int | None, str | None]:
+    begriff = "Gewerbehebesatz"
+    try:
+        wert = int(roh.strip())
+    except (ArithmeticError, ValueError):
+        return None, f"{begriff} muss eine Zahl sein."
+    if not (HEBESATZ_MIN <= wert <= HEBESATZ_MAX):
+        return None, (
+            f"{begriff} muss zwischen {HEBESATZ_MIN} und {HEBESATZ_MAX} liegen."
+        )
+    return wert, None
+
+
+def eingaben_lesen(
     kst_percent: str,
     soli_percent: str,
     hebesatz: str,
-) -> str | None:
-    """Gibt eine Fehlermeldung zurueck oder None wenn die Werte gueltig sind."""
-    try:
-        kst = Decimal(kst_percent.replace(",", ".").strip())
-        soli = Decimal(soli_percent.replace(",", ".").strip())
-        hebe = int(hebesatz.strip())
-    except (ArithmeticError, ValueError):
-        return "Körperschaftsteuer, Solidaritätszuschlag und Gewerbehebesatz müssen Zahlen sein."
+) -> tuple[dict, dict[str, str]]:
+    """Liest die drei Steuerfelder; liefert (werte, fehler_je_feld).
 
-    if not (KST_PERCENT_MIN <= kst <= KST_PERCENT_MAX):
-        return f"Körperschaftsteuer muss zwischen {KST_PERCENT_MIN} und {KST_PERCENT_MAX} % liegen."
-    if not (SOLI_PERCENT_MIN <= soli <= SOLI_PERCENT_MAX):
-        return f"Solidaritätszuschlag muss zwischen {SOLI_PERCENT_MIN} und {SOLI_PERCENT_MAX} % liegen."
-    if not (HEBESATZ_MIN <= hebe <= HEBESATZ_MAX):
-        return f"Gewerbehebesatz muss zwischen {HEBESATZ_MIN} und {HEBESATZ_MAX} liegen."
-    return None
+    werte hat kst_satz_percent/soli_auf_kst_percent/gewerbe_hebesatz nur
+    sinnvoll, wenn fehler leer ist. Jedes Feld wird einzeln geprueft.
+    """
+    fehler: dict[str, str] = {}
+    kst, meldung = _prozent_feld(
+        kst_percent, begriff="Körperschaftsteuer",
+        mini=KST_PERCENT_MIN, maxi=KST_PERCENT_MAX,
+    )
+    if meldung:
+        fehler["kst_satz_percent"] = meldung
+    soli, meldung = _prozent_feld(
+        soli_percent, begriff="Solidaritätszuschlag",
+        mini=SOLI_PERCENT_MIN, maxi=SOLI_PERCENT_MAX,
+    )
+    if meldung:
+        fehler["soli_auf_kst_percent"] = meldung
+    hebe, meldung = _hebesatz_feld(hebesatz)
+    if meldung:
+        fehler["gewerbe_hebesatz"] = meldung
+    if fehler:
+        return {}, fehler
+    return {
+        "kst_satz_percent": kst,
+        "soli_auf_kst_percent": soli,
+        "gewerbe_hebesatz": hebe,
+    }, {}

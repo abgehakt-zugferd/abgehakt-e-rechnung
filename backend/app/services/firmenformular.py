@@ -5,22 +5,20 @@ soll sie `eingaben_pruefen` unveraendert aufrufen koennen.
 """
 from __future__ import annotations
 
-from decimal import Decimal
-
 from app.darstellung import betrag
-from app.laender import land_pruefen, normalisiere_land
+from app.laender import land_pruefen
 from app.models.company import Company
 from app.services import ust_id_maske
-from app.services.adresse import bereinige_adresszeile2
+from app.services.adresse import anschrift_uebernehmen
 from app.services.bankverbindung import bank_feldfehler, bank_uebernehmen
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
-from app.services.invoice_number import pruefe_praefix
+from app.services.invoice_number import DEFAULT_INVOICE_PREFIX, pruefe_praefix
 from app.services.pflichtangaben import RECHTSFORMEN
 from app.services.steuer_ruecklage import (
+    eingaben_lesen as steuer_eingaben_lesen,
     gewerbe_hebesatz as ruecklage_hebesatz,
     kst_satz_percent as ruecklage_kst,
-    pruefe_eingaben as pruefe_steuer_ruecklage,
     soli_auf_kst_percent as ruecklage_soli,
 )
 
@@ -94,7 +92,7 @@ def werte_aus_firma(company: Company) -> dict:
         registernummer=company.registernummer or "",
         vertretung=company.vertretung or "",
         aufsichtsrat_vorsitz=company.aufsichtsrat_vorsitz or "",
-        invoice_prefix=company.invoice_prefix or "RE",
+        invoice_prefix=company.invoice_prefix or DEFAULT_INVOICE_PREFIX,
         invoice_year_in_number=company.invoice_year_in_number,
         payment_terms_default=company.payment_terms_default or "",
         payment_terms_default_en=company.payment_terms_default_en or "",
@@ -102,19 +100,6 @@ def werte_aus_firma(company: Company) -> dict:
         soli_auf_kst_percent=betrag(ruecklage_soli(company), 1),
         gewerbe_hebesatz=str(ruecklage_hebesatz(company)),
     )
-
-
-def _steuer_feldfehler(
-    kst: str, soli: str, hebesatz: str,
-) -> dict[str, str]:
-    meldung = pruefe_steuer_ruecklage(kst, soli, hebesatz)
-    if not meldung:
-        return {}
-    if "Gewerbehebesatz" in meldung:
-        return {"gewerbe_hebesatz": meldung}
-    if "Solidaritätszuschlag" in meldung:
-        return {"soli_auf_kst_percent": meldung}
-    return {"kst_satz_percent": meldung}
 
 
 def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
@@ -129,10 +114,11 @@ def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
         fehler["country"] = meldung
     if werte["rechtsform"] not in RECHTSFORMEN:
         fehler["rechtsform"] = RECHTSFORM_PFLICHT
-    fehler.update(_steuer_feldfehler(
+    _, steuer_fehler = steuer_eingaben_lesen(
         werte["kst_satz_percent"], werte["soli_auf_kst_percent"],
         werte["gewerbe_hebesatz"],
-    ))
+    )
+    fehler.update(steuer_fehler)
     fehler.update(bank_feldfehler(werte["bank_iban"], werte["bank_bic"]))
     if not werte["payment_terms_default"].strip():
         fehler["payment_terms_default"] = ZAHLUNG_PFLICHT
@@ -152,17 +138,8 @@ def speichern(company: Company, werte: dict) -> str | None:
     # zum Praefix / GoBD-Archiv). uebernehmen ist nebenwirkungsfrei bei Fehler.
     if (meldung := ust_id_maske.uebernehmen(company, werte["vat_id"])):
         return meldung
-    company.name = werte["name"].strip()
-    company.address_line1 = werte["address_line1"].strip()
-    company.address_line2 = bereinige_adresszeile2(
-        werte["name"], werte["address_line2"],
-    )
-    company.zip_code = werte["zip_code"].strip()
-    company.city = werte["city"].strip()
-    company.country = normalisiere_land(werte["country"])
+    anschrift_uebernehmen(company, werte)
     company.tax_number = werte["tax_number"].strip() or None
-    company.email = werte["email"].strip() or None
-    company.phone = werte["phone"].strip() or None
     company.contact_name = werte["contact_name"].strip() or None
     bank_uebernehmen(company, werte)
     company.rechtsform = werte["rechtsform"]
@@ -171,15 +148,17 @@ def speichern(company: Company, werte: dict) -> str | None:
     company.registernummer = werte["registernummer"].strip() or None
     company.vertretung = werte["vertretung"].strip() or None
     company.aufsichtsrat_vorsitz = werte["aufsichtsrat_vorsitz"].strip() or None
-    company.invoice_prefix = werte["invoice_prefix"].strip() or "RE"
+    company.invoice_prefix = (
+        werte["invoice_prefix"].strip() or DEFAULT_INVOICE_PREFIX
+    )
     company.invoice_year_in_number = bool(werte["invoice_year_in_number"])
     company.payment_terms_default = werte["payment_terms_default"].strip()
     company.payment_terms_default_en = werte["payment_terms_default_en"].strip()
-    company.kst_satz_percent = Decimal(
-        werte["kst_satz_percent"].replace(",", ".").strip(),
+    steuer, _ = steuer_eingaben_lesen(
+        werte["kst_satz_percent"], werte["soli_auf_kst_percent"],
+        werte["gewerbe_hebesatz"],
     )
-    company.soli_auf_kst_percent = Decimal(
-        werte["soli_auf_kst_percent"].replace(",", ".").strip(),
-    )
-    company.gewerbe_hebesatz = int(werte["gewerbe_hebesatz"].strip())
+    company.kst_satz_percent = steuer["kst_satz_percent"]
+    company.soli_auf_kst_percent = steuer["soli_auf_kst_percent"]
+    company.gewerbe_hebesatz = steuer["gewerbe_hebesatz"]
     return None

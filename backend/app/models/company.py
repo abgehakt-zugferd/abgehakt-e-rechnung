@@ -4,6 +4,9 @@ from sqlalchemy import CheckConstraint, String, Boolean, DateTime, Integer, Nume
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
+# Vorgabe Rechnungspräfix; invoice_number re-exportiert denselben Namen.
+DEFAULT_INVOICE_PREFIX = "RE"
+
 
 class Company(Base):
     __tablename__ = "company"
@@ -52,7 +55,10 @@ class Company(Base):
     bank_iban: Mapped[str | None] = mapped_column(String(34))
     bank_bic: Mapped[str | None] = mapped_column(String(11))
     bank_name: Mapped[str | None] = mapped_column(String(100))
-    invoice_prefix: Mapped[str] = mapped_column(String(20), nullable=False, default="RE", server_default="RE")
+    invoice_prefix: Mapped[str] = mapped_column(
+        String(20), nullable=False,
+        default=DEFAULT_INVOICE_PREFIX, server_default=DEFAULT_INVOICE_PREFIX,
+    )
     invoice_year_in_number: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )

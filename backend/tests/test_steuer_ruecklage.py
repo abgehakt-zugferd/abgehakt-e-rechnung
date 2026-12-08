@@ -7,7 +7,7 @@ from app.services.steuer_ruecklage import (
     DEFAULT_GEWERBE_HEBESATZ,
     DEFAULT_KST_PERCENT,
     DEFAULT_SOLI_AUF_KST_PERCENT,
-    pruefe_eingaben,
+    eingaben_lesen,
     steuerruecklage_anteil,
     steuerruecklage_anteil_prozent,
 )
@@ -37,9 +37,11 @@ def test_anteil_nutzt_firmeneinstellungen():
     assert steuerruecklage_anteil(firma) == Decimal("0.32975")
 
 
-def test_pruefe_eingaben_akzeptiert_gueltige_werte():
-    assert pruefe_eingaben("15", "5,5", "400") is None
+def test_eingaben_lesen_akzeptiert_gueltige_werte():
+    _werte, fehler = eingaben_lesen("15", "5,5", "400")
+    assert fehler == {}
 
 
-def test_pruefe_eingaben_lehnt_hebesatz_ab():
-    assert "Gewerbehebesatz" in pruefe_eingaben("15", "5.5", "50")
+def test_eingaben_lesen_lehnt_hebesatz_ab():
+    _werte, fehler = eingaben_lesen("15", "5.5", "50")
+    assert "Gewerbehebesatz" in fehler["gewerbe_hebesatz"]
