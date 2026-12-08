@@ -3,6 +3,7 @@
 Die Reihenfolge der vier Teilregeln ist Bestandteil des Vertrags: Anschrift,
 Steuerkennung, Geschäftsbrief-Pflichtangaben, VIES-Pruefstand.
 """
+from app.services.adresse import anschrift_luecken
 from app.services.belegrollen import besetzung
 from app.services.pflichtangaben import pflichtangaben
 from app.services.pruefregeln.befund import Issue
@@ -22,11 +23,19 @@ def pruefe_aussteller(kontext: Pruefkontext) -> list[Issue]:
 
 def _pruefe_anschrift(kontext: Pruefkontext) -> list[Issue]:
     company = kontext.company
+    luecken = anschrift_luecken(company)
     befunde: list[Issue] = []
-    if not company.name or not company.name.strip():
-        befunde.append(Issue("SELLER_NAME_MISSING", "error", "Firmenname fehlt in den Einstellungen.", "company.name"))
-    if not company.address_line1 or not company.zip_code or not company.city:
-        befunde.append(Issue("SELLER_ADDRESS_MISSING", "error", "Vollständige Adresse des Leistungserbringers fehlt.", "company.address"))
+    if "name" in luecken:
+        befunde.append(Issue(
+            "SELLER_NAME_MISSING", "error",
+            "Firmenname fehlt in den Einstellungen.", "company.name",
+        ))
+    if any(f in luecken for f in ("address_line1", "zip_code", "city")):
+        befunde.append(Issue(
+            "SELLER_ADDRESS_MISSING", "error",
+            "Vollständige Adresse des Leistungserbringers fehlt.",
+            "company.address",
+        ))
     return befunde
 
 

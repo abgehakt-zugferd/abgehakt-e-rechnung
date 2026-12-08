@@ -1,6 +1,7 @@
 """§ 14 Abs. 4 Nr. 1 UStG – Leistungsempfänger."""
 from decimal import Decimal
 
+from app.services.adresse import anschrift_luecken
 from app.services.kunde_zuordenbar import Zuordnung, meldung_fuer, zuordnung_von
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
@@ -54,10 +55,17 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
                 "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
             )]
     befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
-    if not customer.name or not customer.name.strip():
-        befunde.append(Issue("BUYER_NAME_MISSING", "error", "Name des Kunden fehlt.", "customer.name"))
-    if not customer.address_line1 or not customer.zip_code or not customer.city:
-        befunde.append(Issue("BUYER_ADDRESS_MISSING", "error", "Vollständige Adresse des Kunden fehlt.", "customer.address"))
+    luecken = anschrift_luecken(customer)
+    if "name" in luecken:
+        befunde.append(Issue(
+            "BUYER_NAME_MISSING", "error",
+            "Name des Kunden fehlt.", "customer.name",
+        ))
+    if any(f in luecken for f in ("address_line1", "zip_code", "city")):
+        befunde.append(Issue(
+            "BUYER_ADDRESS_MISSING", "error",
+            "Vollständige Adresse des Kunden fehlt.", "customer.address",
+        ))
 
     # Hoher Rechnungsbetrag ohne USt-IdNr. des Empfängers → Hinweis (kein harter Fehler).
     # § 14a Abs. 1 UStG verlangt die USt-IdNr. des Empfängers nur bei Leistungen i.S.d.
