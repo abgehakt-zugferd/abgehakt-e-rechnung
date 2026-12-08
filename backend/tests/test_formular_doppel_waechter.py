@@ -48,3 +48,18 @@ def test_fehlerbox_ohne_feldfehler_nur_im_partial():
         if re.search(r"\{%\s*if\s+not\s+fehler\s+and\s+error\s*%\}", ohne):
             treffer.append(pfad.relative_to(_VORLAGEN).as_posix())
     assert treffer == ["partials/formular_fehler_zusammenfassung.html"], treffer
+
+
+def test_anschrift_pflichtfelder_nur_in_adresse():
+    """329-7: Welche Anschriftfelder Pflicht sind, steht einmal in
+    services/adresse.py; Masken und Ersteinrichtung importieren es."""
+    muster = re.compile(
+        r"""\(\s*["']name["']\s*,\s*["']address_line1["']\s*,"""
+        r"""\s*["']zip_code["']\s*,\s*["']city["']\s*,?\s*\)""",
+    )
+    treffer = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        text = "\n".join(_py_zeilen_ohne_kommentar(pfad))
+        if muster.search(text):
+            treffer.append(pfad.relative_to(_APP).as_posix())
+    assert treffer == ["services/adresse.py"], treffer
