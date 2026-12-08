@@ -9,7 +9,7 @@ from app.darstellung import betrag
 from app.laender import land_pruefen
 from app.models.company import Company
 from app.services import ust_id_maske
-from app.services.adresse import anschrift_uebernehmen
+from app.services.adresse import anschrift_pruefen, anschrift_uebernehmen
 from app.services.bankverbindung import bank_feldfehler, bank_uebernehmen
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
@@ -24,6 +24,7 @@ from app.services.steuer_ruecklage import (
 
 # Dokumentreihenfolge der pruefbaren Felder (Autofocus + Zusammenfassung).
 FELD_REIHENFOLGE = (
+    "name", "address_line1", "zip_code", "city",
     "country", "rechtsform", "vat_id",
     "kst_satz_percent", "soli_auf_kst_percent", "gewerbe_hebesatz",
     "bank_iban", "bank_bic", "invoice_prefix",
@@ -108,6 +109,7 @@ def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
     setup kann dieselbe Funktion spaeter unveraendert aufrufen.
     """
     fehler: dict[str, str] = {}
+    fehler.update(anschrift_pruefen(werte))
     if (meldung := pruefe_praefix(werte["invoice_prefix"])):
         fehler["invoice_prefix"] = meldung
     if (meldung := land_pruefen(werte["country"])):
