@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from app.models.company import Company
-from app.services.adresse import ANSCHRIFT_PFLICHTFELDER
+from app.services.adresse import ANSCHRIFT_PFLICHTFELDER, anschrift_pruefen
 from app.services.pflichtangaben import pflichtangaben
 
 ERSTEINRICHTUNG_OFFEN_MELDUNG = (
@@ -25,7 +25,7 @@ def ist_eingerichtet(company: Company | None) -> bool:
 
 def einrichtung_luecke(company: Company) -> str | None:
     """Fehlermeldung, wenn die Pflichtangaben von POST /setup fehlen."""
-    if any(not (getattr(company, feld) or "").strip() for feld in ANSCHRIFT_PFLICHTFELDER):
+    if anschrift_pruefen({f: getattr(company, f) for f in ANSCHRIFT_PFLICHTFELDER}):
         return "Bitte Firmenname und vollständige Anschrift angeben."
     if not (company.tax_number or "").strip() and not (company.vat_id or "").strip():
         return "Steuernummer oder USt-IdNr. ist für § 14 UStG erforderlich."
