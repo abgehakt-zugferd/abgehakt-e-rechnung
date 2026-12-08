@@ -1,4 +1,7 @@
 """Hilfen fuer Adresszeilen auf Belegen und in der XML."""
+from __future__ import annotations
+
+from app.laender import normalisiere_land
 
 
 def bereinige_adresszeile2(name: str | None, line2: str | None) -> str | None:
@@ -16,3 +19,22 @@ def bereinige_adresszeile2(name: str | None, line2: str | None) -> str | None:
     if name and line2.casefold() == name.strip().casefold():
         return None
     return line2
+
+
+def anschrift_uebernehmen(eintrag, werte: dict) -> None:
+    """Schreibt die acht Anschriftfelder an Kunde oder Firma.
+
+    Verhalten je Feld unveraendert gegenueber den frueheren Kopien in
+    kundenformular und firmenformular (strip, email/phone or None,
+    bereinige_adresszeile2 mit dem Roh-Namen, normalisiere_land).
+    """
+    eintrag.name = werte["name"].strip()
+    eintrag.address_line1 = werte["address_line1"].strip()
+    eintrag.address_line2 = bereinige_adresszeile2(
+        werte["name"], werte["address_line2"],
+    )
+    eintrag.zip_code = werte["zip_code"].strip()
+    eintrag.city = werte["city"].strip()
+    eintrag.country = normalisiere_land(werte["country"])
+    eintrag.email = werte["email"].strip() or None
+    eintrag.phone = werte["phone"].strip() or None

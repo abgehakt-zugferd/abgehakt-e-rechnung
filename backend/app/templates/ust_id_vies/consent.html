@@ -21,9 +21,7 @@
     <ul style="margin:0 0 16px; padding-left:1.25rem;">
       <li>Laendercode und USt-IdNr.: <span class="font-mono">{{ vat_id }}</span></li>
       <li>Name fuer den Abgleich: <strong>{{ trader_name }}</strong></li>
-      {% if requester_vat %}
-      <li>Eigene USt-IdNr. als Anfragender: <span class="font-mono">{{ requester_vat }}</span></li>
-      {% endif %}
+      {% include "partials/ust_id_vies_anfrager.html" %}
     </ul>
     <p style="margin-bottom:0;">Sichtbar wird fuer die Gegenseite der Abruf selbst, also die
        <strong>IP-Adresse</strong> dieses Anschlusses. Es werden keine Rechnungs- oder

@@ -1,9 +1,12 @@
 import re
 from datetime import date
 from sqlalchemy.orm import Session
+from app.models.company import DEFAULT_INVOICE_PREFIX
 from app.services.rechnung.firma import eingerichtete_firma
 from app.zeit import heute
 
+# DEFAULT_INVOICE_PREFIX kommt aus models.company (server_default der Spalte);
+# hier re-exportiert, damit Maske und Nummernkreis dieselbe Konstante nutzen.
 # Der Präfix wird Teil der Belegnummer, und die Belegnummer wird Teil
 # eines Dateinamens (`storage/pdfs/{nummer}.pdf`) und des Betreffs der
 # DATEV-Mail. Deshalb wird er hier eingeschränkt, nicht dort maskiert: eine

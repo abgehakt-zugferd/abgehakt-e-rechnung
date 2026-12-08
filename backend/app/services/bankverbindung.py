@@ -49,3 +49,21 @@ def iban_fuer_ausgabe(
         raise ValueError(
             f"Die IBAN von {wer} (Feld bank_iban) ist ungueltig: {fehler}"
         ) from fehler
+
+
+def bank_feldfehler(iban: str | None, bic: str | None) -> dict[str, str]:
+    """Feldfehler der Bankverbindung, je Feld. Eine Stelle fuer Kunden- und
+    Firmenmaske (323-1b); leeres dict heisst in Ordnung."""
+    fehler: dict[str, str] = {}
+    if (meldung := pruefe_iban(iban)):
+        fehler["bank_iban"] = meldung
+    if (meldung := pruefe_bic(bic)):
+        fehler["bank_bic"] = meldung
+    return fehler
+
+
+def bank_uebernehmen(eintrag, werte: dict) -> None:
+    """Schreibt die geprueften Bankfelder normalisiert an Kunde oder Firma."""
+    eintrag.bank_iban = normalisiere_iban(werte.get("bank_iban"))
+    eintrag.bank_bic = normalisiere_bic(werte.get("bank_bic"))
+    eintrag.bank_name = (werte.get("bank_name") or "").strip() or None

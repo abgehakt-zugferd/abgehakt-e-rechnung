@@ -1,4 +1,4 @@
-"""HTML-Messung an der Kundenmaske: Felder, Selects, Feldfehler."""
+"""HTML-Messung an Formularmasken: Felder, Selects, Feldfehler."""
 from __future__ import annotations
 
 import re

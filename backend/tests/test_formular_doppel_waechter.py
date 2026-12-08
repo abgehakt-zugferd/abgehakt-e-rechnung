@@ -1,0 +1,50 @@
+"""Waechter gegen Doppel in Kunden- und Firmenmaske (329-4, 329-5).
+
+Architektur-Lint: Der Text ist hier die Regel selbst (eine Anforderung, eine
+Stelle). Kommentare zaehlen nicht mit.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+_APP = Path(__file__).resolve().parents[1] / "app"
+_VORLAGEN = _APP / "templates"
+_JINJA_KOMMENTAR = re.compile(r"\{#.*?#\}", re.S)
+
+
+def _py_zeilen_ohne_kommentar(pfad: Path) -> list[str]:
+    return [
+        z for z in pfad.read_text(encoding="utf-8").splitlines()
+        if not z.lstrip().startswith("#")
+    ]
+
+
+_ANSCHRIFT = (
+    "name", "address_line1", "address_line2", "zip_code", "city", "country",
+    "email", "phone",
+)
+
+
+def test_anschrift_setzen_nicht_in_den_formularmodulen():
+    """329-4: Kunden- und Firmenmaske setzen die Anschrift nicht selbst, sondern
+    ueber einen gemeinsamen Baustein in services/adresse.py."""
+    muster = re.compile(rf"\.({'|'.join(_ANSCHRIFT)})\s*=[^=]")
+    treffer = []
+    for name in ("kundenformular.py", "firmenformular.py"):
+        for z in _py_zeilen_ohne_kommentar(_APP / "services" / name):
+            if muster.search(z):
+                treffer.append(f"{name}: {z.strip()}")
+    assert treffer == [], treffer
+    adresse = "\n".join(_py_zeilen_ohne_kommentar(_APP / "services" / "adresse.py"))
+    assert "def anschrift_uebernehmen(" in adresse
+
+
+def test_fehlerbox_ohne_feldfehler_nur_im_partial():
+    """329-5: Die allgemeine Fehlerbox steht nur in der Zusammenfassungs-Partial."""
+    treffer = []
+    for pfad in sorted(_VORLAGEN.rglob("*.html")):
+        ohne = _JINJA_KOMMENTAR.sub("", pfad.read_text(encoding="utf-8"))
+        if re.search(r"\{%\s*if\s+not\s+fehler\s+and\s+error\s*%\}", ohne):
+            treffer.append(pfad.relative_to(_VORLAGEN).as_posix())
+    assert treffer == ["partials/formular_fehler_zusammenfassung.html"], treffer

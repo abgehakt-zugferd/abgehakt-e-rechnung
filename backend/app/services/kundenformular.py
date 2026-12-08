@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from app.laender import land_pruefen as _land_pruefen, normalisiere_land
+from app.laender import land_pruefen as _land_pruefen
 from app.models.customer import Customer
 from app.services import empfaenger
 from app.services import ust_id_maske
-from app.services.adresse import bereinige_adresszeile2
-from app.services.bankverbindung import normalisiere_bic, normalisiere_iban, pruefe_bic, pruefe_iban
+from app.services.adresse import anschrift_uebernehmen
+from app.services.bankverbindung import bank_feldfehler
+from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
+from app.services.formularfehler import fehler_ordnen
 from app.services.steuerstatus import (
     UST_STATUS_UNGEKLAERT,
     steuerfelder_uebernehmen,
@@ -60,32 +62,13 @@ def vorgaben_speichern(
 
 
 def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, dict[str, str]]:
-    """Normalisiert Bankfelder oder liefert Rohwerte + Feldfehler."""
-    roh = {
-        "bank_iban": bank_iban,
-        "bank_bic": bank_bic,
-        "bank_name": bank_name,
-    }
-    fehler: dict[str, str] = {}
-    iban_fehler = pruefe_iban(bank_iban)
-    if iban_fehler:
-        fehler["bank_iban"] = iban_fehler
-    bic_fehler = pruefe_bic(bank_bic)
-    if bic_fehler:
-        fehler["bank_bic"] = bic_fehler
-    if fehler:
-        return roh, fehler
+    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung)."""
+    fehler = bank_feldfehler(bank_iban, bank_bic)
     return {
         "bank_iban": bank_iban,
         "bank_bic": bank_bic,
-        "bank_name": bank_name.strip(),
-    }, {}
-
-
-def bank_speichern(customer: Customer, felder: dict) -> None:
-    customer.bank_iban = normalisiere_iban(felder.get("bank_iban"))
-    customer.bank_bic = normalisiere_bic(felder.get("bank_bic"))
-    customer.bank_name = (felder.get("bank_name") or "").strip() or None
+        "bank_name": bank_name if fehler else bank_name.strip(),
+    }, fehler
 
 
 def stammdaten_setzen(
@@ -103,15 +86,12 @@ def stammdaten_setzen(
     notes: str,
     is_active: str,
 ) -> None:
-    customer.name = name.strip()
-    customer.address_line1 = address_line1.strip()
-    customer.address_line2 = bereinige_adresszeile2(name, address_line2)
-    customer.zip_code = zip_code.strip()
-    customer.city = city.strip()
-    customer.country = normalisiere_land(country)
-    customer.email = email.strip() or None
+    anschrift_uebernehmen(customer, {
+        "name": name, "address_line1": address_line1,
+        "address_line2": address_line2, "zip_code": zip_code,
+        "city": city, "country": country, "email": email, "phone": phone,
+    })
     customer.cc_emails = empfaenger.normalisiere(cc_emails) or None
-    customer.phone = phone.strip() or None
     customer.notes = notes.strip() or None
     customer.is_active = (is_active == "1")
 
@@ -238,15 +218,8 @@ def eingaben_pruefen(
         vorgaben["auftrag_steuer"], vorgaben["belegsprache_vorgabe"],
     ))
     # Eine Quelle fuer die Anzeige-Reihenfolge, unabhaengig von der Sammelreihenfolge.
-    geordnet = {name: fehler[name] for name in FELD_REIHENFOLGE if name in fehler}
-    for name, msg in fehler.items():
-        if name not in geordnet:
-            geordnet[name] = msg
-    return geordnet
+    return fehler_ordnen(fehler, FELD_REIHENFOLGE)
 
 
 def erstes_fehlerfeld(fehler: dict[str, str]) -> str | None:
-    for name in FELD_REIHENFOLGE:
-        if name in fehler:
-            return name
-    return next(iter(fehler), None)
+    return _erstes_fehlerfeld(fehler, FELD_REIHENFOLGE)

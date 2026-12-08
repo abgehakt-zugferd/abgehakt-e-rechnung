@@ -12,6 +12,7 @@ from app.models.company import Company
 from app.services.customer_number import next_customer_number
 from app.services import kundenformular as kform
 from app.services import ust_id_maske
+from app.services.bankverbindung import bank_uebernehmen
 from app.services.steuerstatus import UST_STATUS_UNGEKLAERT
 from app.branding import register_branding_globals
 from app.darstellung import registriere_darstellungsfilter
@@ -136,7 +137,7 @@ def _kunde_anlegen(request, db, *, number, werte, bank, stamm, steuer, vorgaben,
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
-    kform.bank_speichern(customer, bank_werte)
+    bank_uebernehmen(customer, bank_werte)
     db.add(customer)
     try:
         db.commit()
@@ -220,7 +221,7 @@ def _kunde_aktualisieren(
     customer.customer_number = number
     kform.stamm_und_steuer_speichern(customer, **stamm, **steuer)
     kform.vorgaben_speichern(customer, **vorgaben)
-    kform.bank_speichern(customer, bank_werte)
+    bank_uebernehmen(customer, bank_werte)
     try:
         db.commit()
     except IntegrityError:
