@@ -28,7 +28,7 @@ def firma_post(
     vertretung: str = Form(""),
     aufsichtsrat_vorsitz: str = Form(""),
     invoice_prefix: str = Form("RE"),
-    invoice_year_in_number: str = Form("on"),
+    invoice_year_in_number: str = Form(""),  # nicht angehakt: Browser sendet nichts = aus
     payment_terms_default: str = Form(""),
     payment_terms_default_en: str = Form(""),
     kst_satz_percent: str = Form("15"),

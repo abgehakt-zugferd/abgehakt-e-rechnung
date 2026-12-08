@@ -117,35 +117,6 @@ def _steuer_feldfehler(
     return {"kst_satz_percent": meldung}
 
 
-def werte_aus_post(form) -> dict:
-    """Liest die Firmenfelder aus einem Starlette-Formdict (settings und spaeter setup)."""
-    def f(name: str, default: str = "") -> str:
-        return str(form.get(name, default) or default)
-
-    return formularwerte(
-        name=f("name"), address_line1=f("address_line1"),
-        address_line2=f("address_line2"), zip_code=f("zip_code"),
-        city=f("city"), country=f("country"), tax_number=f("tax_number"),
-        vat_id=f("vat_id"), email=f("email"), phone=f("phone"),
-        contact_name=f("contact_name"), bank_iban=f("bank_iban"),
-        bank_bic=f("bank_bic"), bank_name=f("bank_name"),
-        rechtsform=f("rechtsform"), sitz=f("sitz"),
-        registergericht=f("registergericht"), registernummer=f("registernummer"),
-        vertretung=f("vertretung"), aufsichtsrat_vorsitz=f("aufsichtsrat_vorsitz"),
-        invoice_prefix=f("invoice_prefix", "RE"),
-        # Fehlt das Feld (Checkbox aus ODER Test ohne Feld): bisheriges Form("on").
-        invoice_year_in_number=str(
-            form["invoice_year_in_number"]
-            if "invoice_year_in_number" in form else "on"
-        ),
-        payment_terms_default=f("payment_terms_default"),
-        payment_terms_default_en=f("payment_terms_default_en"),
-        kst_satz_percent=f("kst_satz_percent", "15"),
-        soli_auf_kst_percent=f("soli_auf_kst_percent", "5.5"),
-        gewerbe_hebesatz=f("gewerbe_hebesatz", "400"),
-    )
-
-
 def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
     """Sammelt alle Feldfehler; leeres dict heisst speicherbereit.
 
