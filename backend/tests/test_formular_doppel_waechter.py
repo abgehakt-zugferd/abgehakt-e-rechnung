@@ -105,3 +105,30 @@ def test_anschrift_not_pruefung_nur_ueber_adresse():
                         f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}"
                     )
     assert treffer == [], treffer
+
+
+_STEUER_DEFAULT_ZUWEISUNG = (
+    "DEFAULT_KST_PERCENT =",
+    "DEFAULT_SOLI_AUF_KST_PERCENT =",
+    "DEFAULT_GEWERBE_HEBESATZ =",
+)
+_STEUER_DECIMAL = re.compile(r'Decimal\(\s*["\'](?:15\.00|5\.50)["\']\s*\)')
+
+
+def test_steuer_vorgaben_nur_im_modell():
+    """332-3: KSt/Soli/Hebesatz-Vorgaben stehen einmal in models/company.py;
+    Services importieren sie, setzen sie nicht erneut und schreiben die
+    Decimal-Literale nicht ein zweites Mal."""
+    zuweisungen: dict[str, list[str]] = {m: [] for m in _STEUER_DEFAULT_ZUWEISUNG}
+    decimals = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            for muster in _STEUER_DEFAULT_ZUWEISUNG:
+                if muster in z:
+                    zuweisungen[muster].append(rel)
+            if _STEUER_DECIMAL.search(z) and rel != "models/company.py":
+                decimals.append(f"{rel}: {z.strip()}")
+    for muster, orte in zuweisungen.items():
+        assert orte == ["models/company.py"], f"{muster}: {orte}"
+    assert decimals == [], decimals
