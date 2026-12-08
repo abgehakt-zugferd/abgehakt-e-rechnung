@@ -5,6 +5,16 @@ from fastapi import Form
 
 from app.services import firmenformular
 from app.services.invoice_number import DEFAULT_INVOICE_PREFIX
+from app.services.steuer_ruecklage import (
+    DEFAULT_GEWERBE_HEBESATZ,
+    DEFAULT_KST_PERCENT,
+    DEFAULT_SOLI_AUF_KST_PERCENT,
+)
+
+# normalize(): Form-Default bleibt "15"/"5.5", nicht "15.00"/"5.50" aus str(Decimal).
+_KST_FORM = str(DEFAULT_KST_PERCENT.normalize())
+_SOLI_FORM = str(DEFAULT_SOLI_AUF_KST_PERCENT.normalize())
+_HEBESATZ_FORM = str(DEFAULT_GEWERBE_HEBESATZ)
 
 
 def firma_post(
@@ -32,9 +42,9 @@ def firma_post(
     invoice_year_in_number: str = Form(""),  # nicht angehakt: Browser sendet nichts = aus
     payment_terms_default: str = Form(""),
     payment_terms_default_en: str = Form(""),
-    kst_satz_percent: str = Form("15"),
-    soli_auf_kst_percent: str = Form("5.5"),
-    gewerbe_hebesatz: str = Form("400"),
+    kst_satz_percent: str = Form(_KST_FORM),
+    soli_auf_kst_percent: str = Form(_SOLI_FORM),
+    gewerbe_hebesatz: str = Form(_HEBESATZ_FORM),
     danach_vies: str = Form(""),
     bestaetigt: str = Form(""),
 ) -> tuple[dict, str, str]:

@@ -21,6 +21,19 @@ def bereinige_adresszeile2(name: str | None, line2: str | None) -> str | None:
     return line2
 
 
+ANSCHRIFT_PFLICHTFELDER = ("name", "address_line1", "zip_code", "city")
+ANSCHRIFT_PFLICHT = "Pflichtangabe auf Rechnungen, bitte ausfüllen."
+
+
+def anschrift_pruefen(werte: dict) -> dict[str, str]:
+    """Feldfehler fuer leere Anschriftfelder (nach strip); leer = in Ordnung."""
+    fehler: dict[str, str] = {}
+    for feld in ANSCHRIFT_PFLICHTFELDER:
+        if not (werte.get(feld) or "").strip():
+            fehler[feld] = ANSCHRIFT_PFLICHT
+    return fehler
+
+
 def anschrift_uebernehmen(eintrag, werte: dict) -> None:
     """Schreibt die acht Anschriftfelder an Kunde oder Firma.
 

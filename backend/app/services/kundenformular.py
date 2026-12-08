@@ -6,7 +6,7 @@ from app.laender import land_pruefen as _land_pruefen
 from app.models.customer import Customer
 from app.services import empfaenger
 from app.services import ust_id_maske
-from app.services.adresse import anschrift_uebernehmen
+from app.services.adresse import anschrift_pruefen, anschrift_uebernehmen
 from app.services.bankverbindung import bank_feldfehler
 from app.services.formularfehler import erstes_fehlerfeld as _erstes_fehlerfeld
 from app.services.formularfehler import fehler_ordnen
@@ -24,7 +24,8 @@ BELEGSPRACHE_VORGABEN = frozenset({"de", "en"})
 
 # Dokumentreihenfolge der pruefbaren Felder (Autofocus + Zusammenfassung).
 FELD_REIHENFOLGE = (
-    "customer_number", "country", "vat_id", "cc_emails",
+    "customer_number", "name", "address_line1", "zip_code", "city",
+    "country", "vat_id", "cc_emails",
     "bank_iban", "bank_bic", "auftrag_steuer", "belegsprache_vorgabe",
 )
 
@@ -62,12 +63,15 @@ def vorgaben_speichern(
 
 
 def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, dict[str, str]]:
-    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung)."""
+    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung).
+
+    bank_name bleibt Rohwert fuer die Maske; bank_uebernehmen strippt beim Speichern.
+    """
     fehler = bank_feldfehler(bank_iban, bank_bic)
     return {
         "bank_iban": bank_iban,
         "bank_bic": bank_bic,
-        "bank_name": bank_name if fehler else bank_name.strip(),
+        "bank_name": bank_name,
     }, fehler
 
 
@@ -201,6 +205,7 @@ def eingaben_pruefen(
     fehler: dict[str, str] = {}
     if nummer_belegt:
         fehler.update(kundennummer_belegt_fehler(number))
+    fehler.update(anschrift_pruefen(stamm))
     land_fehler = _land_pruefen(stamm["country"])
     if land_fehler:
         fehler["country"] = land_fehler
