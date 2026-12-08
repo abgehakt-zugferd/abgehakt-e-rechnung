@@ -34,3 +34,25 @@ def test_prod_laeuft_nicht_als_root():
             prod_user.append(zeile.split()[1])
 
     assert prod_user and prod_user[-1] != "root"
+
+
+def _apt_schritt() -> str:
+    """Der RUN-Schritt der base-Stufe, der apt-get install aufruft (mit Fortsetzungszeilen)."""
+    inhalt = DOCKERFILE.read_text(encoding="utf-8")
+    schritte = re.findall(r"^RUN\s+(?:.*\\\n)*.*$", inhalt, re.MULTILINE)
+    treffer = [s for s in schritte if "apt-get install" in s]
+    assert len(treffer) == 1, treffer
+    return treffer[0]
+
+
+def test_apt_schritt_hebt_vorinstallierte_pakete_an():
+    """Ohne upgrade bleiben Pakete des Basisabbilds (z. B. libssl3) auf dem Stand
+    des gepinnten Digests, auch bei jedem Neubau. update, upgrade und install
+    stehen in EINEM Schritt, damit die Paketlisten frisch sind und keine
+    Zwischenschicht veraltet bleibt."""
+    schritt = _apt_schritt()
+    update = schritt.find("apt-get update")
+    upgrade = schritt.find("apt-get upgrade -y")
+    install = schritt.find("apt-get install")
+    assert update != -1 and upgrade != -1, schritt
+    assert update < upgrade < install, schritt
