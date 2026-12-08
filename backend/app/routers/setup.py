@@ -17,8 +17,8 @@ from app.darstellung import registriere_darstellungsfilter
 from app.laender import land_pruefen, normalisiere_land, registriere_laender_globals
 from app.database import get_db
 from app.models.company import Company
+from app.services.adresse import ANSCHRIFT_PFLICHTFELDER
 from app.services.ersteinrichtung import (
-    ADRESS_PFLICHTFELDER,
     einrichtung_abschliessen,
     einrichtung_luecke,
 )
@@ -53,7 +53,7 @@ def formular(request: Request, db: Session = Depends(get_db)):
 async def speichern(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     werte = {feld: (form.get(feld) or "").strip()
-             for feld in ADRESS_PFLICHTFELDER + FREIE_FELDER}
+             for feld in ANSCHRIFT_PFLICHTFELDER + FREIE_FELDER}
 
     probe = Company(**{feld: werte[feld] or None for feld in werte})
     probe.city = werte["city"]

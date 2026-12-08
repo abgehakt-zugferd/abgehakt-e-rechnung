@@ -10,14 +10,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from app.models.company import Company
+from app.services.adresse import ANSCHRIFT_PFLICHTFELDER
 from app.services.pflichtangaben import pflichtangaben
 
 ERSTEINRICHTUNG_OFFEN_MELDUNG = (
     "Die Ersteinrichtung ist nicht abgeschlossen. Bitte unter /setup abschließen."
 )
-
-# Dieselben Adressfelder, die POST /setup als Pflicht verlangt.
-ADRESS_PFLICHTFELDER = ("name", "address_line1", "zip_code", "city")
 
 
 def ist_eingerichtet(company: Company | None) -> bool:
@@ -27,7 +25,7 @@ def ist_eingerichtet(company: Company | None) -> bool:
 
 def einrichtung_luecke(company: Company) -> str | None:
     """Fehlermeldung, wenn die Pflichtangaben von POST /setup fehlen."""
-    if any(not (getattr(company, feld) or "").strip() for feld in ADRESS_PFLICHTFELDER):
+    if any(not (getattr(company, feld) or "").strip() for feld in ANSCHRIFT_PFLICHTFELDER):
         return "Bitte Firmenname und vollständige Anschrift angeben."
     if not (company.tax_number or "").strip() and not (company.vat_id or "").strip():
         return "Steuernummer oder USt-IdNr. ist für § 14 UStG erforderlich."
