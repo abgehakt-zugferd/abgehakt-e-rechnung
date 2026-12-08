@@ -63,12 +63,15 @@ def vorgaben_speichern(
 
 
 def bank_felder(bank_iban: str, bank_bic: str, bank_name: str) -> tuple[dict, dict[str, str]]:
-    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung)."""
+    """Liefert Formularwerte und Feldfehler der Bankfelder (ohne Normalisierung).
+
+    bank_name bleibt Rohwert fuer die Maske; bank_uebernehmen strippt beim Speichern.
+    """
     fehler = bank_feldfehler(bank_iban, bank_bic)
     return {
         "bank_iban": bank_iban,
         "bank_bic": bank_bic,
-        "bank_name": bank_name if fehler else bank_name.strip(),
+        "bank_name": bank_name,
     }, fehler
 
 
