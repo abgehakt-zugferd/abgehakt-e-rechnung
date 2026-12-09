@@ -55,6 +55,7 @@ def test_gutschrift_kundenname_fehlt_als_seller(art):
     assert b.severity == "error"
     assert b.field == "customer.name"
     assert b.message == "Name des Kunden (Leistungserbringer) fehlt."
+    assert "BUYER_NAME_MISSING" not in _codes(errors)  # 336-2: kein altes Etikett
 
 
 @pytest.mark.parametrize("art", _GUTSCHRIFT_ARTEN)
@@ -66,6 +67,7 @@ def test_gutschrift_kundenstrasse_fehlt_als_seller(art):
     assert b.message == (
         "Vollständige Adresse des Kunden (Leistungserbringer) fehlt."
     )
+    assert "BUYER_ADDRESS_MISSING" not in _codes(errors)
 
 
 @pytest.mark.parametrize("art", _GUTSCHRIFT_ARTEN)
@@ -75,6 +77,7 @@ def test_gutschrift_firmenname_fehlt_als_buyer(art):
     assert b.severity == "error"
     assert b.field == "company.name"
     assert b.message == "Firmenname fehlt in den Einstellungen."
+    assert "SELLER_NAME_MISSING" not in _codes(errors)
 
 
 @pytest.mark.parametrize("art", _GUTSCHRIFT_ARTEN)
@@ -86,6 +89,7 @@ def test_gutschrift_firmenstrasse_fehlt_als_buyer(art):
     assert b.message == (
         "Vollständige Adresse der eigenen Firma (Leistungsempfänger) fehlt."
     )
+    assert "SELLER_ADDRESS_MISSING" not in _codes(errors)
 
 
 def test_normale_rechnung_seller_name_unveraendert():

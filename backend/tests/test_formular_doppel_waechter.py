@@ -155,3 +155,14 @@ def test_anschrift_befunde_nur_in_anschrift_modul():
         _py_zeilen_ohne_kommentar(bereich / "anschrift.py")
     )
     assert "def anschrift_befunde(" in text
+
+
+def test_belegrollen_nur_einmal_im_pruefkontext():
+    """336-1: Die Rollen eines Belegs entstehen einmal (validator._pruefkontext,
+    Feld Pruefkontext.rollen); keine Pruefregel ruft besetzung( selbst."""
+    treffer = []
+    for pfad in sorted((_APP / "services" / "pruefregeln").rglob("*.py")):
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if "besetzung(" in z:
+                treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
+    assert treffer == [], treffer
