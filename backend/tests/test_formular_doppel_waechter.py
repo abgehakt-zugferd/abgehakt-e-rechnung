@@ -262,3 +262,42 @@ def test_rechtsform_auswahl_nur_als_makro():
     for rel in ("setup/index.html", "settings/firma_formular.html"):
         text = _JINJA_KOMMENTAR.sub("", (_VORLAGEN / rel).read_text(encoding="utf-8"))
         assert "feld.auswahl('rechtsform'" in text, rel
+
+
+# D-7..D-9: Anzeige (Geld, Monat, Datum) nur ueber darstellung.py.
+# Muster bewusst eng: strftime("%Y%m") / "%Y%m%d" (Kundennummer, ZUGFeRD 102)
+# und TT.MM.JJJJ in belegsprache/Services bleiben erlaubt; verboten ist nur
+# Monatsanzeige "%m... und Geld-replace ausserhalb darstellung/belegsprache.
+_ERLAUBT_GELD_MONAT = ("darstellung.py",)
+_ERLAUBT_GELD_PREFIX = "services/belegsprache/"
+_STRFTIME_MONAT = re.compile(r"""strftime\(\s*['"]%m""")
+_GELD_REPLACE = re.compile(r"""\.replace\(\s*["']\.["']\s*,\s*["'],["']\s*\)""")
+
+
+def test_vorlagen_ohne_strftime():
+    """D-7..D-9: Vorlagen formatieren Datum/Zeit nur ueber Darstellungsfilter."""
+    treffer = []
+    for pfad in sorted(_VORLAGEN.rglob("*.html")):
+        ohne = _JINJA_KOMMENTAR.sub("", pfad.read_text(encoding="utf-8"))
+        for z in ohne.splitlines():
+            if "strftime(" in z:
+                treffer.append(
+                    f"{pfad.relative_to(_VORLAGEN).as_posix()}: {z.strip()}"
+                )
+    assert treffer == [], treffer
+
+
+def test_monat_und_geld_nur_in_darstellung():
+    """D-7/D-9: kein Monats-strftime und kein Geld-replace ausser darstellung
+    und belegsprache (dort Betrag/Menge der Beleg-PDF-Sprache)."""
+    monat, geld = [], []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        if rel in _ERLAUBT_GELD_MONAT or rel.startswith(_ERLAUBT_GELD_PREFIX):
+            continue
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if _STRFTIME_MONAT.search(z):
+                monat.append(f"{rel}: {z.strip()}")
+            if _GELD_REPLACE.search(z):
+                geld.append(f"{rel}: {z.strip()}")
+    assert (monat, geld) == ([], []), {"monat": monat, "geld": geld}
