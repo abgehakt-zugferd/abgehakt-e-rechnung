@@ -2,6 +2,7 @@
 
 Wenn payment_terms fehlt, entscheidet Belegsprache und Belegart den Fallback
 (gleiche Regel wie bisher im PDF). XML und PDF rufen nur diese Funktion.
+Nicht zahlungstext_in_belegsprache (Speichern/Finalisieren in zahlungsvorgabe).
 """
 from __future__ import annotations
 
