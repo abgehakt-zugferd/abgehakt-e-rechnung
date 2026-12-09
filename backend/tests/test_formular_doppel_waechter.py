@@ -5,6 +5,7 @@ Stelle). Kommentare zaehlen nicht mit.
 """
 from __future__ import annotations
 
+import ast
 import re
 
 from tests.helpers.quelltext_lint import APP as _APP
@@ -260,36 +261,36 @@ def test_rechtsform_auswahl_nur_als_makro():
 
 
 # #327: Formular-Neuanzeige bei Prueffehlern nur ueber formularfehler.antwort_status
-# (bzw. FORMULAR_ABGELEHNT). Literal status_code=...400... an TemplateResponse ist
-# verboten. Ausnahme: HTTPException / API-Antworten (z. B. formular_lesen.py mit
-# raise HTTPException(status_code=400, ...)) - Nachbarzeilen mit HTTPException
-# zaehlen mit, damit mehrzeilige raise-Bloecke nicht falsch rot werden.
+# (bzw. FORMULAR_ABGELEHNT). Verboten ist eine Konstante 400 irgendwo im Wert von
+# status_code= an einem TemplateResponse-Aufruf. AST statt Zeilenmuster (342-2):
+# so faellt auch die mehrzeilige Form `status_code=(` mit 400 in der Folgezeile
+# auf, und HTTPException ist ohne Nachbarschaftsregel ausgenommen, weil es kein
+# TemplateResponse-Aufruf ist.
 # D-7..D-9 (strftime/Geld) stehen in test_darstellung_doppel_waechter.py.
-_STATUS_400 = re.compile(r"status_code\s*=\s*.*\b400\b")
 
 
-def _http_exception_in_nachbarschaft(zeilen: list[str], idx: int) -> bool:
-    for j in range(max(0, idx - 3), min(len(zeilen), idx + 1)):
-        z = zeilen[j]
-        if z.lstrip().startswith("#"):
+def _status_400_an_vorlage(baum: ast.AST) -> list[int]:
+    zeilen = []
+    for knoten in ast.walk(baum):
+        if not isinstance(knoten, ast.Call):
             continue
-        if "HTTPException" in z:
-            return True
-    return False
+        name = getattr(knoten.func, "attr", None) or getattr(knoten.func, "id", None)
+        if name != "TemplateResponse":
+            continue
+        for kw in knoten.keywords:
+            if kw.arg == "status_code" and any(
+                isinstance(k, ast.Constant) and k.value == 400
+                for k in ast.walk(kw.value)
+            ):
+                zeilen.append(kw.value.lineno)
+    return zeilen
 
 
 def test_formular_neuanzeige_ohne_status_code_400_literal():
-    """327: In routers/ kein Literal status_code=400 fuer Formular-Neuanzeige."""
+    """327: In routers/ kein Literal 400 im status_code einer Formularantwort."""
     treffer = []
     for pfad in sorted((_APP / "routers").rglob("*.py")):
-        zeilen = pfad.read_text(encoding="utf-8").splitlines()
+        baum = ast.parse(pfad.read_text(encoding="utf-8"))
         rel = pfad.relative_to(_APP).as_posix()
-        for i, z in enumerate(zeilen):
-            if z.lstrip().startswith("#"):
-                continue
-            if not _STATUS_400.search(z):
-                continue
-            if _http_exception_in_nachbarschaft(zeilen, i):
-                continue
-            treffer.append(f"{rel}: {z.strip()}")
+        treffer += [f"{rel}:{n}" for n in _status_400_an_vorlage(baum)]
     assert treffer == [], treffer
