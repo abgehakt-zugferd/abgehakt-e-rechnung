@@ -270,7 +270,10 @@ def test_rechtsform_auswahl_nur_als_makro():
 # Monatsanzeige "%m... und Geld-replace ausserhalb darstellung/belegsprache.
 _ERLAUBT_GELD_MONAT = ("darstellung.py",)
 _ERLAUBT_GELD_PREFIX = "services/belegsprache/"
-_STRFTIME_MONAT = re.compile(r"""strftime\(\s*['"]%m""")
+# 339-3: auch die f-String-Formen (.month:02d, :%m/%Y, :%m.%Y) zaehlen als Monat.
+_STRFTIME_MONAT = re.compile(
+    r"""strftime\(\s*['"]%m|\.month:02d|:%m[/.]%Y"""
+)
 _GELD_REPLACE = re.compile(r"""\.replace\(\s*["']\.["']\s*,\s*["'],["']\s*\)""")
 
 
@@ -303,6 +306,20 @@ def test_monat_und_geld_nur_in_darstellung():
     assert (monat, geld) == ([], []), {"monat": monat, "geld": geld}
 
 
+def test_geld_nur_in_belegsprache():
+    """339-1: Das deutsche Geldformat (replace-Kette) steht nur in
+    belegsprache/grundlagen; darstellung.betrag gibt an betrag_de weiter."""
+    geld = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        if rel.startswith(_ERLAUBT_GELD_PREFIX):
+            continue
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if _GELD_REPLACE.search(z) or re.search(r"""\{\w+:\.2f\}""", z):
+                geld.append(f"{rel}: {z.strip()}")
+    assert geld == [], geld
+
+
 def test_tagesdatum_nur_in_darstellung():
     """D-9 (Nachzug): TT.MM.JJJJ formatiert nur darstellung.datum_de.
     belegsprache/ bleibt ausgenommen: dort formatiert Belegdarstellung das Datum
@@ -313,6 +330,7 @@ def test_tagesdatum_nur_in_darstellung():
         if rel == "darstellung.py" or rel.startswith("services/belegsprache/"):
             continue
         for z in _py_zeilen_ohne_kommentar(pfad):
-            if re.search(r"""strftime\(\s*["']%d\.%m\.%Y["']""", z):
+            # 339-3: auch %d.%m.%y und die f-String-Form {d:%d.%m.%Y}.
+            if re.search(r"""strftime\(\s*["']%d\.%m\.|:%d\.%m\.""", z):
                 treffer.append(f"{rel}: {z.strip()}")
     assert treffer == [], treffer

@@ -109,3 +109,22 @@ def test_d9_kopftext_leistungsmonat():
     )
     v = entwurfs_vorbelegung(kunde, date(2026, 7, 1), date(2026, 7, 31))
     assert v.kopftext == "Abrechnung 07/2026"
+
+
+def test_339_2_hoher_betrag_mit_tausenderpunkt():
+    """339-2: Die Warnung zum hohen Rechnungsbetrag nennt den Betrag deutsch
+    (Tausenderpunkt, Komma), nicht als 12345.67 neben „10.000 €“."""
+    from decimal import Decimal
+
+    from app.services.validator import validate_invoice
+    from tests.factories import company_stub, customer_stub, validator_invoice_stub
+
+    _, warnings = validate_invoice(
+        validator_invoice_stub(
+            gross_total=Decimal("12345.67"), customer=customer_stub(vat_id=None),
+        ),
+        company_stub(),
+    )
+    texte = [w.message for w in warnings if w.code == "HIGH_VALUE_NO_BUYER_VAT_ID"]
+    assert texte, [w.code for w in warnings]
+    assert "12.345,67 €" in texte[0], texte[0]
