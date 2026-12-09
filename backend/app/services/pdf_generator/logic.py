@@ -9,7 +9,7 @@ from reportlab.platypus import Paragraph
 
 from app.models.invoice import Invoice
 from app.services.belegart import belegart, zahlung_an_kunde
-from app.services.belegsprache import Belegdarstellung, darstellung, resolve_belegsprache
+from app.services.belegsprache import Belegdarstellung, belegdarstellung
 from app.services.zugferd_xml import EXEMPTION_REASONS
 
 from .layout import description_markup, item_style
@@ -25,14 +25,6 @@ TAX_NOTICE_KATEGORIEN = frozenset(EXEMPTION_REASONS)
 # Belegart — hier nur der Leser.
 def ist_gutschrift(invoice) -> bool:
     return zahlung_an_kunde(getattr(invoice, "invoice_type", None))
-
-
-def belegdarstellung(invoice) -> Belegdarstellung:
-    """Sprache der Rechnung → Darstellung. Unbekannt = harter Fehler vor Ausgabe."""
-    roh = getattr(invoice, "document_language", None)
-    if roh is None:
-        roh = "de"
-    return darstellung(resolve_belegsprache(roh))
 
 
 def zahlung_an_kunde_beleg(invoice) -> bool:

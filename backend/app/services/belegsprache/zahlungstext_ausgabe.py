@@ -7,14 +7,13 @@ Nicht zahlungstext_in_belegsprache (Speichern/Finalisieren in zahlungsvorgabe).
 from __future__ import annotations
 
 from app.services.belegart import belegart, zahlung_an_kunde
-from app.services.belegsprache import darstellung, resolve_belegsprache
+from app.services.belegsprache import belegdarstellung
 from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 
 def zahlungstext_fuer_ausgabe(invoice, company) -> str:
     """BT-20 / PDF-Zahlungstext; company fuer Empfaengerwahl bei Gutschrift."""
-    sprache = resolve_belegsprache(getattr(invoice, "document_language", None) or "de")
-    d = darstellung(sprache)
+    d = belegdarstellung(invoice)
     terms = invoice.payment_terms
     if belegart(invoice.invoice_type).intern == "credit_note" and not terms:
         return d.fallback_storno
