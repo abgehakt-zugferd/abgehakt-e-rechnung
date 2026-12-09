@@ -66,7 +66,7 @@ def test_geld_nur_in_belegsprache():
         if rel.startswith(_ERLAUBT_GELD_PREFIX):
             continue
         for z in _py_zeilen_ohne_kommentar(pfad):
-            if _GELD_REPLACE.search(z) or re.search(r"""\{\w+:\.2f\}""", z):
+            if _GELD_REPLACE.search(z) or re.search(r""":,?\.2f\}""", z):
                 geld.append(f"{rel}: {z.strip()}")
     assert geld == [], geld
 
