@@ -248,3 +248,17 @@ def test_setup_prueft_und_setzt_stammdaten_nicht_selbst():
     text = "\n".join(_py_zeilen_ohne_kommentar(_APP / "services" / "firmenformular.py"))
     assert "def stammdaten_pruefen(" in text
     assert "def stammdaten_uebernehmen(" in text
+
+
+def test_rechtsform_auswahl_nur_als_makro():
+    """338-1: Die Rechtsform-Auswahl steht einmal (feld.auswahl in
+    partials/formular_feld.html); Einrichtung und Firmenmaske rufen das Makro."""
+    treffer = []
+    for pfad in sorted(_VORLAGEN.rglob("*.html")):
+        ohne = _JINJA_KOMMENTAR.sub("", pfad.read_text(encoding="utf-8"))
+        if 'name="rechtsform"' in ohne:
+            treffer.append(pfad.relative_to(_VORLAGEN).as_posix())
+    assert treffer == [], treffer
+    for rel in ("setup/index.html", "settings/firma_formular.html"):
+        text = _JINJA_KOMMENTAR.sub("", (_VORLAGEN / rel).read_text(encoding="utf-8"))
+        assert "feld.auswahl('rechtsform'" in text, rel
