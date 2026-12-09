@@ -21,6 +21,7 @@ Klammern.
 
 ### Behoben
 
+- **Gutschriften: Anschriftbefunde nennen Leistenden und Empfänger richtig.** Fehlt bei einer Honorargutschrift die Anschrift des Kunden, erscheint sie als Befund zum Leistungserbringer; fehlt die der eigenen Firma, als Befund zum Leistungsempfänger. Bisher waren die Rollenetiketten vertauscht.
 - **Rechnungsprüfung erkennt Anschrift aus Leerzeichen bei Aussteller und Empfänger.** Name, Straße, PLZ und Ort gelten auch in der Prüfung als fehlend, wenn sie nur aus Leerzeichen bestehen; bisher zählte dort schon ein Leerzeichen als vorhanden.
 - **Kunden- und Firmenmaske speichern Name und Anschrift nicht mehr leer.** Nur Leerzeichen in Name, Straße, PLZ oder Ort werden serverseitig abgelehnt; die Meldung steht am betroffenen Feld. Bisher reichte die HTML-Pflicht, und der Server speicherte den leeren Wert.
 - **Firmenmaske behält Eingaben und zeigt alle Fehler auf einmal.** Wie bei der Kundenmaske bleiben bei abgelehntem Speichern die eingegebenen Werte stehen, jedes fehlerhafte Feld wird markiert (mit Sprunglink oben), und die Firma wird erst geändert, wenn alles passt. Der Haken „Jahr in Nummer“ lässt sich jetzt auch abwählen. Fehler bei Körperschaftsteuer, Solidaritätszuschlag und Gewerbehebesatz stehen jeweils am eigenen Feld, und eine Eingabe wie „nan“ führt nicht mehr zu einem Serverfehler.
