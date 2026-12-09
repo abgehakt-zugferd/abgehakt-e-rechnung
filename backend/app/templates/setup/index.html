@@ -42,16 +42,7 @@
                 Pflichtangaben auf Geschäftsbriefen (§ 35a GmbHG, § 80 AktG, §§ 37a, 125a HGB).
                 Registergericht, Registernummer und Vertretung braucht nur, wer im Register eingetragen ist.
             </p>
-            <label>Rechtsform *<br>
-                <select name="rechtsform" required class="input"
-                        {{ feld.fehler_attribute('rechtsform', fehler, erstes) }}>
-                    <option value="">Bitte wählen</option>
-                    {% for schluessel, bezeichnung in rechtsformen.items() %}
-                    <option value="{{ schluessel }}"{% if werte.get('rechtsform') == schluessel %} selected{% endif %}>{{ bezeichnung }}</option>
-                    {% endfor %}
-                </select>
-                {{ feld.fehlerzeile('rechtsform', fehler) }}
-            </label><br><br>
+            {{ feld.auswahl('rechtsform', 'Rechtsform', rechtsformen, werte, fehler, erstes, required=true) }}
             {{ feld.text('registergericht', 'Registergericht', werte, fehler, erstes, placeholder='Amtsgericht …') }}
             {{ feld.text('registernummer', 'Registernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='HRB …') }}
             {{ feld.text('sitz', 'Sitz (falls abweichend vom Ort)', werte, fehler, erstes) }}

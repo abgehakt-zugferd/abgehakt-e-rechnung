@@ -34,6 +34,21 @@ id="{{ name }}"{% if fehler.get(name) %} aria-invalid="true" aria-describedby="{
 </div>
 {% endmacro %}
 
+{# Auswahlliste mit „Bitte wählen“ (338-1): eine Stelle fuer Einrichtung und Firmenmaske. #}
+{% macro auswahl(name, label, optionen, werte, fehler, erstes, required=false) %}
+<div>
+    <label class="label" for="{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
+    <select name="{{ name }}"{% if required %} required{% endif %} class="input"
+            {{ fehler_attribute(name, fehler, erstes) }}>
+        <option value=""{% if not werte.get(name) %} selected{% endif %}>Bitte wählen</option>
+        {% for schluessel, bezeichnung in optionen.items() %}
+        <option value="{{ schluessel }}"{% if werte.get(name) == schluessel %} selected{% endif %}>{{ bezeichnung }}</option>
+        {% endfor %}
+    </select>
+    {{ fehlerzeile(name, fehler) }}
+</div>
+{% endmacro %}
+
 {% macro fehlerzeile(name, fehler) %}
 {% set msg = fehler.get(name) %}
 {% if msg %}<p id="{{ name }}-fehler" style="margin-top:6px; color:var(--pink); font-family:'VT323',monospace; font-size:var(--fs-gross);">{{ msg }}</p>{% endif %}

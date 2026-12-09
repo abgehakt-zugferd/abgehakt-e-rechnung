@@ -29,17 +29,7 @@
             {% if pflicht_hinweis %}
             <p class="label" style="color:var(--pink); text-transform:none; margin-bottom:12px;">{{ pflicht_hinweis }}</p>
             {% endif %}
-            <div>
-                <label class="label" for="rechtsform">Rechtsform *</label>
-                <select name="rechtsform" required class="input"
-                        {{ feld.fehler_attribute('rechtsform', fehler, erstes) }}>
-                    <option value=""{% if not werte.get('rechtsform') %} selected{% endif %}>Bitte wählen</option>
-                    {% for schluessel, bezeichnung in rechtsformen.items() %}
-                    <option value="{{ schluessel }}"{% if werte.get('rechtsform') == schluessel %} selected{% endif %}>{{ bezeichnung }}</option>
-                    {% endfor %}
-                </select>
-                {{ feld.fehlerzeile('rechtsform', fehler) }}
-            </div>
+            {{ feld.auswahl('rechtsform', 'Rechtsform', rechtsformen, werte, fehler, erstes, required=true) }}
             <div class="grid grid-cols-2 gap-4" style="margin-top:12px;">
                 {{ feld.text('registergericht', 'Registergericht', werte, fehler, erstes, placeholder='Amtsgericht …') }}
                 {{ feld.text('registernummer', 'Registernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='HRB …') }}
