@@ -149,7 +149,7 @@ def test_iban_fehler_behaelt_alle_anderen_eingaben(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(bank_iban=IBAN_FALSCH)
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_IBAN in r.text
     _assert_eingaben_im_html(r.text, daten, ohne={"bank_iban"})
     assert input_value(r.text, "bank_iban") == IBAN_FALSCH
@@ -161,7 +161,7 @@ def test_praefix_mit_slash_behaelt_alle_anderen_eingaben(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(invoice_prefix="RE/2026")
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_PRAEFIX in r.text
     _assert_eingaben_im_html(r.text, daten, ohne={"invoice_prefix"})
     assert input_value(r.text, "invoice_prefix") == "RE/2026"
@@ -173,7 +173,7 @@ def test_rechtsform_leer_behaelt_alle_anderen_eingaben(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(rechtsform="")
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_RECHTSFORM in r.text
     _assert_eingaben_im_html(r.text, daten, ohne={"rechtsform"})
     _assert_firma_unveraendert(pg_session, firma, snap)
@@ -184,7 +184,7 @@ def test_zahlung_en_leer_behaelt_alle_anderen_eingaben(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(payment_terms_default_en="")
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_ZAHLUNG in r.text
     _assert_eingaben_im_html(r.text, daten, ohne={"payment_terms_default_en"})
     assert textarea(r.text, "payment_terms_default_en") == ""
@@ -196,7 +196,7 @@ def test_ust_ungueltig_behaelt_alle_anderen_eingaben(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(vat_id=UST_FALSCH)
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_UST in r.text
     _assert_eingaben_im_html(r.text, daten, ohne={"vat_id"})
     assert input_value(r.text, "vat_id") == UST_FALSCH
@@ -208,7 +208,7 @@ def test_zwei_fehler_beide_am_feld_sprunglinks_autofokus(client, pg_session):
     snap = _snapshot(firma)
     daten = _volle_eingabe(bank_iban=IBAN_FALSCH, payment_terms_default_en="")
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, "bank_iban", HINWEIS_IBAN)
     assert_feldfehler(r.text, "payment_terms_default_en", HINWEIS_ZAHLUNG)
     assert "autofocus" in tag_mit_id(r.text, "bank_iban")
@@ -276,7 +276,7 @@ def test_kreuz_iban_fehler_kunde_und_firma_gleiche_markierung(client, pg_session
     }
     k = client.post(f"/customers/{kunde.id}/bearbeiten", data=kunden_daten)
     f = client.post("/settings/firma", data=_volle_eingabe(bank_iban=IBAN_FALSCH))
-    assert k.status_code == 200 and f.status_code == 200
+    assert k.status_code == 400 and f.status_code == 400
     assert_feldfehler(k.text, "bank_iban", HINWEIS_IBAN)
     assert_feldfehler(f.text, "bank_iban", HINWEIS_IBAN)
     ka = tag_mit_id(k.text, "bank_iban")

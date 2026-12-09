@@ -118,7 +118,7 @@ def test_formularfehler_keine_abfrage_eingaben_bleiben_im_formular(
         f"/customers/{kunde.id}/bearbeiten",
         data=_kundenformular(cc_emails="kein-mailadresse", danach_vies="1", bestaetigt="1"),
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert vies.aufrufe == []
     k = _lade(pg_session, kunde.id)
     assert k.country == "DE"
@@ -179,7 +179,7 @@ def test_firma_formularfehler_keine_abfrage(client, pg_session, vies):
         "/settings/firma",
         data=_firmenformular(bank_iban="DE00", danach_vies="1", bestaetigt="1"),
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert vies.aufrufe == []
 
 

@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.services import datev_email, empfaenger, firmenformular, mailtext
+from app.services import datev_email, empfaenger, firmenformular, formularfehler, mailtext
 from app.routers import settings_mailtext
 from app.routers.settings_firma_post import firma_post
 from app.routers.settings_zeilen import get_or_create_app_config, get_or_create_company
@@ -77,7 +77,9 @@ def settings_page(
         "mail_werte": mail_werte,
         "mail_fehler": mail_fehler or {},
         "mail_platzhalter": mailtext.PLATZHALTER,
-    })
+    }, status_code=formularfehler.antwort_status(
+        fehler=fehler, meldung=error or None,
+    ))
 
 
 @router.post("/firma")

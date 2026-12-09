@@ -1,5 +1,21 @@
-"""Belegunabhaengige Formularfehler: Sortierung und erstes Fehlerfeld."""
+"""Belegunabhaengige Formularfehler: Sortierung, erstes Fehlerfeld, Statuscode.
+
+400 statt Redirect oder stiller 200: die Maske bleibt offen, die Eingaben
+stehen noch da, und nichts wurde gespeichert (Rechnung, Einrichtung, Kunde,
+Firma - eine Konvention, #327).
+"""
 from __future__ import annotations
+
+FORMULAR_ABGELEHNT = 400
+
+
+def antwort_status(
+    fehler: dict | None = None, meldung: str | None = None,
+) -> int:
+    """HTTP-Status fuer Formular-Neuanzeige: 200 ohne Fehler, sonst abgelehnt."""
+    if fehler or meldung:
+        return FORMULAR_ABGELEHNT
+    return 200
 
 
 def fehler_ordnen(fehler: dict[str, str], reihenfolge: tuple[str, ...]) -> dict[str, str]:

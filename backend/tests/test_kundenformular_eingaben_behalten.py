@@ -107,7 +107,7 @@ def test_bearbeiten_iban_fehler_behaelt_alle_anderen_eingaben(client, pg_session
     snap = snapshot_kunde(kunde)
     daten = _volle_eingabe(bank_iban=IBAN_FALSCH)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_IBAN in r.text
     assert_eingaben_im_html(r.text, daten, ohne={"bank_iban"})
     assert input_value(r.text, "bank_iban") == IBAN_FALSCH
@@ -119,7 +119,7 @@ def test_bearbeiten_land_fehler_behaelt_alle_anderen_eingaben(client, pg_session
     snap = snapshot_kunde(kunde)
     daten = _volle_eingabe(country="   ")
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_LAND in r.text
     assert_eingaben_im_html(r.text, daten, ohne={"country"})
     assert_kunde_unveraendert(pg_session, kunde, snap)
@@ -130,7 +130,7 @@ def test_bearbeiten_ust_fehler_behaelt_alle_anderen_eingaben(client, pg_session)
     snap = snapshot_kunde(kunde)
     daten = _volle_eingabe(vat_id=UST_FALSCH)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS_UST in r.text
     assert_eingaben_im_html(r.text, daten, ohne={"vat_id"})
     assert input_value(r.text, "vat_id") == UST_FALSCH
@@ -145,7 +145,7 @@ def test_bearbeiten_kundennummer_vergeben_behaelt_alle_anderen_eingaben(
     snap = snapshot_kunde(kunde)
     daten = _volle_eingabe(customer_number=belegt.customer_number)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert f"Kundennummer bereits vergeben: {belegt.customer_number}" in r.text
     assert_eingaben_im_html(r.text, daten, ohne={"customer_number"})
     assert input_value(r.text, "customer_number") == belegt.customer_number
@@ -157,7 +157,7 @@ def test_bearbeiten_zwei_fehler_beide_am_feld_mit_sprunglinks(client, pg_session
     snap = snapshot_kunde(kunde)
     daten = _volle_eingabe(bank_iban=IBAN_FALSCH, vat_id=UST_FALSCH)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, "bank_iban", HINWEIS_IBAN)
     assert_feldfehler(r.text, "vat_id", HINWEIS_UST)
     assert_eingaben_im_html(r.text, daten, ohne={"bank_iban", "vat_id"})
@@ -176,7 +176,7 @@ def test_anlegen_zwei_fehler_beide_meldungen_eingaben_stehen_kein_kunde(
         is_active="1",
     )
     r = client.post("/customers/neu", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, "bank_iban", HINWEIS_IBAN)
     assert_feldfehler(r.text, "vat_id", HINWEIS_UST)
     assert_eingaben_im_html(r.text, daten, ohne={"bank_iban", "vat_id"})
@@ -237,7 +237,7 @@ def test_get_und_post_fehler_zeigen_vies_anfragerzeile(client, pg_session):
 
     daten = _volle_eingabe(bank_iban=IBAN_FALSCH)
     post = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert post.status_code == 200
+    assert post.status_code == 400
     assert HINWEIS_IBAN in post.text
     assert _ANFRAGER_MIT_NUMMER in post.text
 
@@ -247,7 +247,7 @@ def test_zwei_select_fehler_am_jeweiligen_feld_autofokus_erster(client, pg_sessi
     kunde = _kunde(pg_session)
     daten = _volle_eingabe(auftrag_steuer="XX", belegsprache_vorgabe="fr")
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, "auftrag_steuer", "Unbekannte Steuervorgabe: XX")
     assert_feldfehler(
         r.text, "belegsprache_vorgabe", "Unbekannte Belegsprachenvorgabe: fr",
@@ -267,7 +267,7 @@ def test_integrity_error_kundennummer_als_feldfehler_eingaben_stehen(
     )
     daten = _volle_eingabe(customer_number=belegt.customer_number)
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     meldung = f"Kundennummer bereits vergeben: {belegt.customer_number}"
     assert_feldfehler(r.text, "customer_number", meldung)
     assert_eingaben_im_html(r.text, daten, ohne={"customer_number"})

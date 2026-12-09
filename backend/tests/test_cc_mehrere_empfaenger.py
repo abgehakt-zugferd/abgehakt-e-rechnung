@@ -92,7 +92,7 @@ def test_kundenformular_speichert_mehrere_cc_adressen(pg_session):
 def test_kundenformular_weist_ungueltige_cc_adresse_ab(pg_session):
     r = _client(pg_session).post("/customers/neu", data=_kundendaten(
         cc_emails="ines@example.de, ohne-at-zeichen"))
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "ohne-at-zeichen" in r.text
     assert pg_session.query(Customer).count() == 0
 

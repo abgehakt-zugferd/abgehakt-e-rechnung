@@ -154,7 +154,7 @@ def test_kreuz_ust_meldung_einrichtung_gleich_firmenmaske(pg_session):
     finally:
         app.dependency_overrides.clear()
 
-    assert maske.status_code == 200
+    assert maske.status_code == 400
     assert_feldfehler(maske.text, "vat_id", HINWEIS_UST)
     # Gleiche Kernmeldung wie in der Einrichtung.
     assert HINWEIS_UST in setup.text

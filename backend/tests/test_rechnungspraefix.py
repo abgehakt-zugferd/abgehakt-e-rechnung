@@ -83,7 +83,7 @@ def test_die_einstellungen_speichern_einen_unzulaessigen_praefix_nicht(pg_sessio
         "payment_terms_default_en": "Payable within 14 days without deduction.",
     })
 
-    assert antwort.status_code == 200, "Kein Redirect: die Seite muss den Fehler zeigen"
+    assert antwort.status_code == 400, "Kein Redirect: die Seite muss den Fehler zeigen"
     pg_session.expire_all()
     nachher = pg_session.query(Company).filter(Company.id == 1).first().invoice_prefix
     assert nachher == vorher, "Der unzulässige Präfix wurde gespeichert"

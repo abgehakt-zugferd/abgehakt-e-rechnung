@@ -49,7 +49,7 @@ def test_neuer_kunde_ohne_landfeld_gibt_422_und_speichert_nichts(web, pg_session
 def test_neuer_kunde_mit_leerem_land_wird_abgewiesen(web, pg_session, leer):
     r = web.post("/customers/neu", data=_kundendaten(name="Pflicht Kunde B", country=leer))
 
-    assert r.status_code == 200 and "Bitte ein Land wählen" in r.text
+    assert r.status_code == 400 and "Bitte ein Land wählen" in r.text
     assert _kunden(pg_session, "Pflicht Kunde B") == []
 
 
@@ -76,7 +76,7 @@ def test_bearbeiten_mit_leerem_land_wird_abgewiesen(web, pg_session, leer):
     r = web.post(f"/customers/{c.id}/bearbeiten",
                  data=_kundendaten(name="Pflicht Kunde D", country=leer))
 
-    assert r.status_code == 200 and "Bitte ein Land wählen" in r.text
+    assert r.status_code == 400 and "Bitte ein Land wählen" in r.text
     assert _kunden(pg_session, "Pflicht Kunde D")[0].country == "AT"
 
 
@@ -116,7 +116,7 @@ def test_firma_mit_leerem_land_wird_abgewiesen(web, pg_session, leer):
 
     r = web.post("/settings/firma", data=_firmenformular(firma, country=leer))
 
-    assert r.status_code == 200 and "Bitte ein Land wählen" in r.text
+    assert r.status_code == 400 and "Bitte ein Land wählen" in r.text
     assert _firmenland(pg_session) == "AT"
 
 

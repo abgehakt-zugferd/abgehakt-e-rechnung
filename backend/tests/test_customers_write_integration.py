@@ -56,7 +56,7 @@ def test_create_duplicate_number_persists_nothing(pg_session):
     _seed(pg_session, customer_number="20260701", name="Erster")
     r = _client(pg_session).post("/customers/neu",
                                  data={**_REQUIRED, "customer_number": "20260701"})
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "bereits vergeben" in r.text
     pg_session.expire_all()
     # nur der geseedete Kunde existiert, kein zweiter mit dieser Nummer
@@ -70,7 +70,7 @@ def test_create_integrity_error_zeigt_vergebene_meldung_statt_500(pg_session):
     with patch("app.routers.customers._number_taken", return_value=False):
         r = _client(pg_session).post("/customers/neu",
                                      data={**_REQUIRED, "customer_number": "20260701"})
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "bereits vergeben" in r.text
     pg_session.expire_all()
     assert pg_session.query(Customer).filter(
@@ -85,7 +85,7 @@ def test_update_integrity_error_zeigt_vergebene_meldung_statt_500(pg_session):
         r = _client(pg_session).post(f"/customers/{b.id}/bearbeiten", data={
             **_REQUIRED, "customer_number": "20260701", "name": "B umbenannt",
         })
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "bereits vergeben" in r.text
     pg_session.expire_all()
     assert pg_session.get(Customer, a.id).customer_number == "20260701"

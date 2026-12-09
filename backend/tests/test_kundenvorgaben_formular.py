@@ -98,7 +98,7 @@ def test_unzulaessige_steuervorgabe_ist_formularfehler_kein_500(pg_session):
     r = _client(pg_session).post("/customers/neu", data={
         **_REQUIRED, "customer_number": "20260902", "auftrag_steuer": "XX",
     })
-    assert r.status_code == 200, "Formularfehler wird mit dem Formular beantwortet"
+    assert r.status_code == 400, "Formularfehler wird mit dem Formular beantwortet"
     assert "Steuervorgabe" in r.text
     pg_session.expire_all()
     assert pg_session.query(Customer).count() == 0
@@ -108,7 +108,7 @@ def test_unzulaessige_belegsprachenvorgabe_ist_formularfehler(pg_session):
     r = _client(pg_session).post("/customers/neu", data={
         **_REQUIRED, "customer_number": "20260903", "belegsprache_vorgabe": "fr",
     })
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "Belegsprache" in r.text
     pg_session.expire_all()
     assert pg_session.query(Customer).count() == 0

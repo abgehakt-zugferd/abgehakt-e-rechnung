@@ -106,7 +106,7 @@ def test_unbekannter_platzhalter_beim_speichern_abgelehnt(pg_session):
             "mail_text_en": "",
         },
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "unbekannt" in r.text
     assert "Hallo {unbekannt}" in r.text
     pg_session.expire_all()
