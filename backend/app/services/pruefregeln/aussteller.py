@@ -30,7 +30,7 @@ def _pruefe_anschrift(kontext: Pruefkontext) -> list[Issue]:
             "SELLER_NAME_MISSING", "error",
             "Firmenname fehlt in den Einstellungen.", "company.name",
         ))
-    if any(f in luecken for f in ("address_line1", "zip_code", "city")):
+    if luecken.keys() - {"name"}:  # Strasse, PLZ oder Ort
         befunde.append(Issue(
             "SELLER_ADDRESS_MISSING", "error",
             "Vollständige Adresse des Leistungserbringers fehlt.",

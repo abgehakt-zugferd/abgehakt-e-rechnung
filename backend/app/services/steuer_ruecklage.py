@@ -15,6 +15,7 @@ from app.models.company import (
 # DEFAULT_* kommen aus models.company (server_default der Spalten);
 # hier re-exportiert, damit Maske und Kennzahl dieselbe Konstante nutzen.
 GEWERBESTEUER_MESSZAHL = Decimal("0.035")
+
 KST_PERCENT_MIN = Decimal("0")
 KST_PERCENT_MAX = Decimal("50")
 SOLI_PERCENT_MIN = Decimal("0")

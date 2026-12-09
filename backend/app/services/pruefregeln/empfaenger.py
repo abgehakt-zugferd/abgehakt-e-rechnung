@@ -61,7 +61,7 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
             "BUYER_NAME_MISSING", "error",
             "Name des Kunden fehlt.", "customer.name",
         ))
-    if any(f in luecken for f in ("address_line1", "zip_code", "city")):
+    if luecken.keys() - {"name"}:  # Strasse, PLZ oder Ort
         befunde.append(Issue(
             "BUYER_ADDRESS_MISSING", "error",
             "Vollständige Adresse des Kunden fehlt.", "customer.address",
