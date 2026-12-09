@@ -7,10 +7,11 @@ Firma hat IBAN -> weder PDF noch XML tragen die IBAN.
 Mustang: jede erzeugte XML laeuft durch validate (Skip nur wenn JAR fehlt;
 CI mit MUSTANG_ERWARTET=1 macht fehlendes JAR rot).
 
-Fuss-Nullprobe: die alte Formel (nicht Gutschrift und nicht ohne) liefert fuer
-diese IBAN-Literale dasselbe wie zahlungs_empfaenger.wer==Firma; messbar rot
-wird der Fuss erst bei mit_bank=True (337-3). self_billing braucht Kunden-
-USt-IdNr. (Seller-Rolle, BR-CO-26/BR-S-02).
+Die jeweils ANDERE IBAN darf nie erscheinen (344-1): Bei Gutschrift und
+Selbstabrechnung traegt die Firma immer IBAN_FIRMA_PROBE; stuende sie im PDF-Fuss
+oder in der XML, forderte der Beleg Zahlung an die Firma, obwohl der Kunde das
+Geld bekommt (#18). self_billing braucht Kunden-USt-IdNr. (Seller-Rolle,
+BR-CO-26/BR-S-02).
 """
 from __future__ import annotations
 
@@ -32,6 +33,10 @@ _BIC = "ABCDDEFF"
 
 def _iban_fuer(belegart_wert: str | None) -> str:
     return IBAN_PROBE if belegart_wert in ("credit_note", "self_billing") else IBAN_FIRMA_PROBE
+
+
+def _andere_iban(belegart_wert: str | None) -> str:
+    return IBAN_FIRMA_PROBE if _iban_fuer(belegart_wert) == IBAN_PROBE else IBAN_PROBE
 
 
 def _beleg(belegart_wert: str | None, *, ohne: bool, iban_da: bool):
@@ -117,6 +122,9 @@ def test_iban_steht_in_pdf_genau_dann_in_xml(
         f"XML ram:IBANID: erwartet={erwartet}, xml_iban={xml_iban!r}, "
         f"beleg={belegart_wert}, ohne={ohne}, iban_da={iban_da}"
     )
+    andere = _andere_iban(belegart_wert)
+    assert andere not in pdf_text, f"PDF traegt fremde IBAN {andere}"
+    assert andere not in xml, f"XML traegt fremde IBAN {andere}"
     if belegart_wert is None and ohne and iban_da:
         # 337-3 ausdruecklich: Rechnung ohne Faelligkeit mit Zahlungshinweis.
         assert IBAN_FIRMA_PROBE not in pdf_text
