@@ -38,7 +38,7 @@
         <h2>ANGABEN</h2>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <dt>Kunde</dt><dd><a href="/customers/{{ a.customer_id }}/bearbeiten">{{ a.customer.name }}</a> ({{ a.customer.customer_number }})</dd>
-            <dt>Leistungsmonat</dt><dd>{{ a.leistung_von.strftime('%m.%Y') }} ({{ a.leistung_von|datum_de }} bis {{ a.leistung_bis|datum_de }})</dd>
+            <dt>Leistungsmonat</dt><dd>{{ a.leistung_von|monat_de }} ({{ a.leistung_von|datum_de }} bis {{ a.leistung_bis|datum_de }})</dd>
             <dt>Zahlungsnummer</dt><dd>{{ a.zahlungsnummer }}</dd><dt>Zahlungsdatum</dt><dd>{{ a.zahlungsdatum|datum_de }}</dd>
             <dt>Brutto</dt><dd>{{ a.brutto|betrag }} {{ a.waehrung }}</dd>
             <dt>Quellensteuer</dt><dd>{{ a.quellensteuer|betrag }} {{ a.waehrung }}</dd>

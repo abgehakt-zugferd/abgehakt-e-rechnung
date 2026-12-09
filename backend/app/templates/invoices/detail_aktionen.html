@@ -92,7 +92,7 @@
 
         {% if invoice.status == 'paid' and invoice.bezahlt_am %}
         <p style="font-family:'VT323',monospace; font-size:var(--fs-text); color:var(--green);">
-            bezahlt am {{ invoice.bezahlt_am.strftime('%d.%m.%Y') }}
+            bezahlt am {{ invoice.bezahlt_am|datum_de }}
         </p>
         <details style="flex-basis:100%; font-family:'VT323',monospace; font-size:var(--fs-text); color:var(--text-dim);">
             <summary style="cursor:pointer;">Zahlungsdatum korrigieren</summary>

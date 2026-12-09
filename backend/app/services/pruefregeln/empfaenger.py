@@ -1,6 +1,7 @@
 """§ 14 Abs. 4 Nr. 1 UStG – Leistungsempfänger."""
 from decimal import Decimal
 
+from app.darstellung import euro
 from app.services.kunde_zuordenbar import Zuordnung, meldung_fuer, zuordnung_von
 from app.services.pruefregeln.anschrift import erwerber_befunde
 from app.services.pruefregeln.befund import Issue
@@ -49,7 +50,7 @@ def _empfaenger_hinweise(invoice, tax_category, customer) -> list[Issue]:
     if gross > Decimal("10000") and not customer.vat_id:
         befunde.append(Issue(
             "HIGH_VALUE_NO_BUYER_VAT_ID", "warning",
-            f"Rechnungsbetrag {gross:.2f} € übersteigt 10.000 €. "
+            f"Rechnungsbetrag {euro(gross)} übersteigt 10.000 €. "
             f"Bei B2B-Geschäften wird die Angabe der USt-IdNr. des Leistungsempfängers empfohlen.",
             "customer.vat_id"
         ))

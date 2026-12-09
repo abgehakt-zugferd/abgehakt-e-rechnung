@@ -52,11 +52,11 @@
                 <h2 class="mb-3">STAND</h2>
                 <dl style="font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--text-dim);">
                     <div class="flex justify-between" style="margin-bottom:4px;">
-                        <dt>Rechnungsdatum</dt><dd style="color:var(--text);">{{ invoice.issue_date.strftime('%d.%m.%Y') }}</dd>
+                        <dt>Rechnungsdatum</dt><dd style="color:var(--text);">{{ invoice.issue_date|datum_de }}</dd>
                     </div>
                     <div class="flex justify-between" style="margin-bottom:4px;">
                         {# Ohne Fälligkeit gilt der Zahlungshinweis (BR-CO-25). #}
-                        <dt>Fällig</dt><dd style="color:var(--text);">{{ invoice.due_date.strftime('%d.%m.%Y') if invoice.due_date else ('laut Zahlungshinweis' if invoice.payment_terms else '') }}</dd>
+                        <dt>Fällig</dt><dd style="color:var(--text);">{{ invoice.due_date|datum_de if invoice.due_date else ('laut Zahlungshinweis' if invoice.payment_terms else '') }}</dd>
                     </div>
                     <div class="flex justify-between">
                         <dt>Brutto</dt>

@@ -19,7 +19,6 @@ deutsche Zahlen ist zu einfach, um dafür eine Umgebungsabhängigkeit einzugehen
 """
 import re
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
@@ -27,9 +26,9 @@ from markupsafe import Markup, escape
 from app.zeit import ZEITZONE, kalendertag
 from app.services.beleg_status import badge_klasse, etikett
 from app.services.belegsprache import darstellung as beleg_darstellung
+from app.services.belegsprache.grundlagen import betrag_de
 
 _DE = beleg_darstellung("de")
-_PLATZHALTER = "\x00"
 _SETUP_PFAD = "/setup"
 _SETUP_LINK = f'<a href="{_SETUP_PFAD}">{_SETUP_PFAD}</a>'
 
@@ -42,18 +41,10 @@ def betrag(wert, nachkommastellen: int = 2) -> str:
     doppelt stehen. `nachkommastellen=0` ist für ebendiese Kacheln gedacht:
     Cent sind dort Lärm.
 
-    Dieselbe kaufmännische Rundung und Trennzeichenregel wie Belegdarstellung.de,
-    zusaetzlich mit waehlbaren Nachkommastellen fuer die UI-Kacheln.
+    Dieselbe kaufmännische Rundung und Trennzeichenregel wie Belegdarstellung.de:
+    die Regel steht einmal in belegsprache.grundlagen.betrag_de (339-1).
     """
-    zahl = wert if isinstance(wert, Decimal) else Decimal(str(wert))
-    stufe = Decimal(1).scaleb(-nachkommastellen)
-    zahl = zahl.quantize(stufe, rounding=ROUND_HALF_UP)
-    return (
-        f"{zahl:,.{nachkommastellen}f}"
-        .replace(",", _PLATZHALTER)
-        .replace(".", ",")
-        .replace(_PLATZHALTER, ".")
-    )
+    return betrag_de(wert, nachkommastellen)
 
 
 def euro(wert) -> str:
@@ -81,6 +72,13 @@ def datum_de(wert, kurz: bool = False) -> str:
     if isinstance(wert, datetime):
         wert = kalendertag(_als_utc(wert))
     return wert.strftime("%d.%m.%y" if kurz else "%d.%m.%Y")
+
+
+def monat_de(wert) -> str:
+    """Kalendermonat als MM/JJJJ (Leistungsmonat in UI, PDF und Rechnungstext)."""
+    if wert is None:
+        return ""
+    return f"{wert.month:02d}/{wert.year:04d}"
 
 
 def zeitpunkt_de(wert) -> str:
@@ -135,6 +133,7 @@ def registriere_darstellungsfilter(templates: Jinja2Templates) -> None:
     templates.env.filters["beleg_badge"] = badge_klasse
     templates.env.filters["mit_setup_link"] = mit_setup_link
     templates.env.filters["datum_de"] = datum_de
+    templates.env.filters["monat_de"] = monat_de
     templates.env.filters["zeitpunkt_de"] = zeitpunkt_de
     templates.env.filters["uhrzeit_de"] = uhrzeit_de
     templates.env.filters["pruefort"] = pruefort

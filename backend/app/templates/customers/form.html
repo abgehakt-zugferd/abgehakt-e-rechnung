@@ -116,7 +116,7 @@
                 {% set bestaetigt = customer.ust_status_bestaetigt_am if customer else None %}
                 {% if bestaetigt %}
                 <p class="hilfe" style="margin-top:8px;">
-                    Status bestätigt am {{ bestaetigt.strftime('%d.%m.%Y') }}
+                    Status bestätigt am {{ bestaetigt|datum_de }}
                 </p>
                 {% endif %}
             </div>

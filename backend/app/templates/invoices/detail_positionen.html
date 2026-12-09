@@ -21,7 +21,7 @@
                                    Detailseite saehe anders aus als das PDF. #}
                                 <td class="pos-beschreibung" style="padding:8px 12px; color:var(--text); white-space:pre-line;">{{ item.description }}{% if item.artikelnummer %}
 <span style="color:var(--text-dim); font-size:var(--fs-klein);">Art.-Nr. {{ item.artikelnummer }}</span>{% endif %}{% if item.leistung_von and item.leistung_bis %}
-<span style="color:var(--text-dim); font-size:var(--fs-klein);">Leistungszeitraum {{ item.leistung_von.strftime('%d.%m.%Y') }} – {{ item.leistung_bis.strftime('%d.%m.%Y') }}</span>{% endif %}</td>
+<span style="color:var(--text-dim); font-size:var(--fs-klein);">Leistungszeitraum {{ item.leistung_von|datum_de }} – {{ item.leistung_bis|datum_de }}</span>{% endif %}</td>
                                 <td class="pos-zahl" data-label="Menge" style="padding:8px 12px; text-align:right; color:var(--text-dim); white-space:nowrap;">{{ item.quantity|menge }} {{ item.unit }}</td>
                                 <td class="pos-zahl" data-label="Preis" style="padding:8px 12px; text-align:right; color:var(--text-dim); font-family:'Share Tech Mono',monospace; font-size:var(--fs-text); white-space:nowrap;">{{ item.unit_price|euro }}</td>
                                 <td class="pos-zahl" data-label="MwSt." style="padding:8px 12px; text-align:right; color:var(--text-dim); white-space:nowrap;">{{ item.tax_rate|int }} %</td>
