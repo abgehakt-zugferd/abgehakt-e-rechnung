@@ -7,6 +7,11 @@ from app.database import Base
 # Vorgabe Rechnungspräfix; invoice_number re-exportiert denselben Namen.
 DEFAULT_INVOICE_PREFIX = "RE"
 
+# GmbH-Planungswerte fuer Spalten-default und steuerruecklage (eine Quelle).
+DEFAULT_KST_PERCENT = Decimal("15.00")
+DEFAULT_SOLI_AUF_KST_PERCENT = Decimal("5.50")
+DEFAULT_GEWERBE_HEBESATZ = 400
+
 
 class Company(Base):
     __tablename__ = "company"
@@ -89,13 +94,18 @@ class Company(Base):
     payment_terms_default_en: Mapped[str | None] = mapped_column(String(500))
     # Pauschale GmbH-Ruecklage fuer Kennzahl „Geschaetzte Steuerabgaben“ (Uebersicht).
     kst_satz_percent: Mapped[Decimal] = mapped_column(
-        Numeric(5, 2), nullable=False, default=Decimal("15.00"), server_default="15.00",
+        Numeric(5, 2), nullable=False,
+        default=DEFAULT_KST_PERCENT, server_default=str(DEFAULT_KST_PERCENT),
     )
     soli_auf_kst_percent: Mapped[Decimal] = mapped_column(
-        Numeric(5, 2), nullable=False, default=Decimal("5.50"), server_default="5.50",
+        Numeric(5, 2), nullable=False,
+        default=DEFAULT_SOLI_AUF_KST_PERCENT,
+        server_default=str(DEFAULT_SOLI_AUF_KST_PERCENT),
     )
     gewerbe_hebesatz: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=400, server_default="400",
+        Integer, nullable=False,
+        default=DEFAULT_GEWERBE_HEBESATZ,
+        server_default=str(DEFAULT_GEWERBE_HEBESATZ),
     )
     # Ersteinrichtung abgeschlossen — ein Zustand, keine Heuristik auf Feldinhalten
     # (#99 §4.0). NULL heißt: die Nutzerin war noch nie im Einrichtungsschritt.

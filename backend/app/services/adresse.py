@@ -34,6 +34,13 @@ def anschrift_pruefen(werte: dict) -> dict[str, str]:
     return fehler
 
 
+def anschrift_luecken(eintrag) -> dict[str, str]:
+    """Feldfehler der Anschrift-Pflichtfelder eines Kunden oder einer Firma."""
+    return anschrift_pruefen(
+        {f: getattr(eintrag, f) for f in ANSCHRIFT_PFLICHTFELDER},
+    )
+
+
 def anschrift_uebernehmen(eintrag, werte: dict) -> None:
     """Schreibt die acht Anschriftfelder an Kunde oder Firma.
 

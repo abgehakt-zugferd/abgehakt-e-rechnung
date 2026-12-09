@@ -5,12 +5,15 @@ Die Kennzahl „Geschaetzte Steuerabgaben“ nutzt diese Saetze auf den Nettoums
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from app.models.company import Company
+from app.models.company import (
+    DEFAULT_GEWERBE_HEBESATZ,
+    DEFAULT_KST_PERCENT,
+    DEFAULT_SOLI_AUF_KST_PERCENT,
+    Company,
+)
 
-# GmbH-Planungswerte, wenn in den Einstellungen nichts gesetzt ist.
-DEFAULT_KST_PERCENT = Decimal("15.00")
-DEFAULT_SOLI_AUF_KST_PERCENT = Decimal("5.50")
-DEFAULT_GEWERBE_HEBESATZ = 400
+# DEFAULT_* kommen aus models.company (server_default der Spalten);
+# hier re-exportiert, damit Maske und Kennzahl dieselbe Konstante nutzen.
 GEWERBESTEUER_MESSZAHL = Decimal("0.035")
 
 KST_PERCENT_MIN = Decimal("0")
