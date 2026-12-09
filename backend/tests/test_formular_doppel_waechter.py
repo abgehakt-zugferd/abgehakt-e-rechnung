@@ -223,3 +223,28 @@ def test_belegdarstellung_nur_in_belegsprache():
                 selbst.append(rel)
     assert defs == ["services/belegsprache/bestand.py"], defs
     assert selbst == [], selbst
+
+
+# D-5: Ersteinrichtung speichert und prueft Stammdaten nicht selbst.
+_SETUP_VERBOTEN = (
+    "setattr(",
+    "pruefe_iban(",
+    "pruefe_bic(",
+    "land_pruefen(",
+    "normalisiere_iban(",
+    "normalisiere_bic(",
+)
+
+
+def test_setup_prueft_und_setzt_stammdaten_nicht_selbst():
+    """D-5: setup.py ruft weder setattr noch Bank-/Land-Pruefung selbst;
+    Stammdaten laufen ueber firmenformular.stammdaten_*."""
+    treffer = []
+    for z in _py_zeilen_ohne_kommentar(_APP / "routers" / "setup.py"):
+        for fragment in _SETUP_VERBOTEN:
+            if fragment in z:
+                treffer.append(f"{fragment}: {z.strip()}")
+    assert treffer == [], treffer
+    text = "\n".join(_py_zeilen_ohne_kommentar(_APP / "services" / "firmenformular.py"))
+    assert "def stammdaten_pruefen(" in text
+    assert "def stammdaten_uebernehmen(" in text
