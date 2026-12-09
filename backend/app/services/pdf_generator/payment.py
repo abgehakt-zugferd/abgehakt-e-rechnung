@@ -11,24 +11,18 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.platypus import Image, KeepTogether, Paragraph, Table, TableStyle
 
 from app.services.bankverbindung import iban_fuer_ausgabe
-from app.services.belegart import belegart
+from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.epc_qr import build_epc_payload, qr_png_bytes
 from app.services.iban import IbanProfil
 
 from .layout import QR_KANTE, description_markup
-from .logic import ist_gutschrift, zahlung_an_kunde_beleg, zahlungs_empfaenger
+from .logic import zahlung_an_kunde_beleg, zahlungs_empfaenger
 
 
 def payment_text(invoice, company, d):
-    if zahlung_an_kunde_beleg(invoice) and zahlungs_empfaenger(invoice, company):
-        text = invoice.payment_terms or d.fallback_gutschrift_ueberweisung
-    elif ist_gutschrift(invoice):
-        text = invoice.payment_terms or d.fallback_gutschrift_ohne
-    else:
-        text = invoice.payment_terms or d.fallback_zahlbar
-    if belegart(invoice.invoice_type).intern == "credit_note" and not invoice.payment_terms:
-        return "Stornorechnung zur ursprünglichen Rechnung." if d.code == "de" else "Cancellation of the original invoice."
-    return text
+    """PDF-Zahlungstext; d bleibt in der Signatur fuer den Aufrufer (blocks)."""
+    _ = d
+    return zahlungstext_fuer_ausgabe(invoice, company)
 
 
 def zahlungsblock(invoice, company, small, d, payment_text_value, schrift):

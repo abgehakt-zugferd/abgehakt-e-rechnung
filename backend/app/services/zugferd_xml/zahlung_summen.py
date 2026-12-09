@@ -11,6 +11,7 @@ from app.services.belegart import belegart, zahlung_an_kunde
 from app.services.belegsummen import Belegsummen
 from app.services.iban import IbanProfil
 
+from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.zugferd_xml.format import esc, fmt_amount, fmt_date, item_tax_category, rate_percent_xml
 from app.services.zugferd_xml.lieferung import billing_period_xml, reference_xml
 from app.services.zugferd_xml.steuerbefreiung import EXEMPTION_REASONS, exemption_reason
@@ -115,14 +116,15 @@ def gutschrift_zahlung_an_kunde(invoice: Invoice) -> bool:
     return zahlung_an_kunde(getattr(invoice, "invoice_type", None))
 
 
-def payment_terms_xml(invoice: Invoice) -> str:
+def payment_terms_xml(invoice: Invoice, company: Company) -> str:
     """Gutschrift ohne Fälligkeit: keine Zahlungsaufforderung in der XML (#48).
 
     Ohne due_date (Bauschritt 2b) entfällt BT-9 ganz: ein leeres
     DueDateDateTime wäre kein gültiges Datum, und der Zahlungshinweis in
     BT-20 (Description) trägt die Zahlungsregel allein (BR-CO-25).
+    BT-20 kommt aus zahlungstext_fuer_ausgabe (gleiche Quelle wie PDF).
     """
-    text = invoice.payment_terms or "Zahlbar ohne Abzug."
+    text = zahlungstext_fuer_ausgabe(invoice, company)
     if belegart(invoice.invoice_type).intern == "credit_note" or invoice.due_date is None:
         return f"""
             <ram:SpecifiedTradePaymentTerms>
@@ -190,6 +192,6 @@ def header_trade_settlement_xml(
 {tax_summaries_xml(invoice, summen)}
 {billing_period_xml(invoice)}
 {allowance_charge_xml(invoice, summen)}
-{payment_terms_xml(invoice)}
+{payment_terms_xml(invoice, company)}
 {monetary_summation_xml(invoice, summen)}{reference_xml(invoice)}
         </ram:ApplicableHeaderTradeSettlement>"""

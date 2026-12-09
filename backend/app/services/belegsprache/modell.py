@@ -83,6 +83,8 @@ class Belegdarstellung:
     fallback_gutschrift_ueberweisung: str
     fallback_gutschrift_ohne: str
     fallback_zahlbar: str
+    # credit_note ohne payment_terms: PDF und BT-20 (kein Muster mit Nummer)
+    fallback_storno: str
 
     # Storno-automatisierte Texte (Muster mit {nummer} und {datum})
     storno_zahlungsbedingungen: str

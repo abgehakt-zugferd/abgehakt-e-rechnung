@@ -159,7 +159,7 @@ def test_alias_gutschrift_ohne_faelligkeitsdatum_in_der_xml():
         due_date=date(2026, 5, 15),
         payment_terms="Zahlbar ohne Abzug.",
     )
-    assert "DueDateDateTime" not in payment_terms_xml(inv)
+    assert "DueDateDateTime" not in payment_terms_xml(inv, company_stub())
 
 
 # --- Alias in SQL-Filtern ----------------------------------------------------
