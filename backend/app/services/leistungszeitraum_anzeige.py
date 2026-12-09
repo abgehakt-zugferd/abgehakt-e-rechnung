@@ -10,6 +10,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
+from app.darstellung import datum_de
+
 HALBGEVIERTSTRICH = "\u2013"
 
 
@@ -22,10 +24,6 @@ def _tag(wert) -> Optional[date]:
         return None
 
 
-def _deutsch(tag: date) -> str:
-    return tag.strftime("%d.%m.%Y")
-
-
 def zeitraum_text(zeitraum) -> str:
     """Ein Leistungszeitraum-Objekt als TT.MM.JJJJ–TT.MM.JJJJ, sonst leer."""
     if not isinstance(zeitraum, dict):
@@ -34,7 +32,7 @@ def zeitraum_text(zeitraum) -> str:
     bis = _tag(zeitraum.get("bis"))
     if von is None or bis is None:
         return ""
-    return f"{_deutsch(von)}{HALBGEVIERTSTRICH}{_deutsch(bis)}"
+    return f"{datum_de(von)}{HALBGEVIERTSTRICH}{datum_de(bis)}"
 
 
 def spanne_aus_gutschriften(gutschriften) -> str:
@@ -57,4 +55,4 @@ def spanne_aus_gutschriften(gutschriften) -> str:
             bisen.append(bis)
     if not vonen or not bisen:
         return ""
-    return f"{_deutsch(min(vonen))}{HALBGEVIERTSTRICH}{_deutsch(max(bisen))}"
+    return f"{datum_de(min(vonen))}{HALBGEVIERTSTRICH}{datum_de(max(bisen))}"

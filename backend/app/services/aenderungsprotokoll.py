@@ -17,6 +17,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
+from app.darstellung import datum_de
 from app.models.invoice import AuditLog
 from app.services.zahlungsdatum_durchlass import GRUND_FELD
 
@@ -79,7 +80,7 @@ class Protokollzeile:
 
 def _tag(iso: str | None) -> str:
     """ISO-Datum aus dem Protokoll als TT.MM.JJJJ."""
-    return date.fromisoformat(iso).strftime("%d.%m.%Y") if iso else "leer"
+    return datum_de(date.fromisoformat(iso)) if iso else "leer"
 
 
 def _geaenderte_felder(alt: dict | None, neu: dict | None) -> list[str]:
