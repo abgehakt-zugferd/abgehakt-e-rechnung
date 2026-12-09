@@ -57,11 +57,12 @@ def generate_pdf(invoice: Invoice, company: Company, output_path: Path, draft: b
 
 
 def _doc_und_canvas(output_path, invoice, company, d, rollen, body):
-    # Fuss-Bank genau dann, wenn zahlungs_empfaenger die Firma liefert (#340).
+    # Fuss-Bank nur, wenn zahlungs_empfaenger die Firma liefert (#340, 344-2):
+    # bei Gutschriften bekommt der Kunde das Geld, die Firmenbank waere eine
+    # Zahlungsaufforderung, die niemandem zusteht (#18).
     ziel = zahlungs_empfaenger(invoice, company)
-    mit_bank = ziel is not None and ziel.wer == "Firma"
     fuss = Fuss(company, d, rollen=rollen, schrift=body, breite=A4[0] - 4 * cm,
-                links=2 * cm, mit_bank=mit_bank)
+                links=2 * cm, bank=ziel if ziel and ziel.wer == "Firma" else None)
     doc = SimpleDocTemplate(
         str(output_path),
         pagesize=A4,

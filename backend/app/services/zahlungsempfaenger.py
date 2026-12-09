@@ -6,7 +6,7 @@ gleich urteilen (D-6, #340).
 """
 from __future__ import annotations
 
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from app.services.auftragszahlung import ohne_ueberweisungsaufforderung
 from app.services.belegart import zahlung_an_kunde
@@ -17,7 +17,7 @@ class ZahlungsEmpfaenger(NamedTuple):
     iban: str
     bic: str | None
     bank_name: str | None
-    wer: str  # "Kunde" oder "Firma"
+    wer: Literal["Kunde", "Firma"]
 
 
 def zahlungs_empfaenger(invoice, company) -> ZahlungsEmpfaenger | None:
