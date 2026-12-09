@@ -97,6 +97,22 @@ def test_rechnung_nennt_die_eigene_bank_auf_jeder_seite_gutschrift_nicht(tmp_pat
         assert not any(angabe in s for s in gutschrift), angabe
 
 
+def test_gutschrift_mit_kunden_iban_zeigt_sie_nur_im_zahlungsblock(tmp_path):
+    """344-2: Der Fuss ist der Briefkopf der Firma. Auch die Kunden-IBAN einer
+    Gutschrift gehoert nicht hinein, sondern nur in den Zahlungsblock am Ende."""
+    from tests.factories import orm_customer
+    from tests.probe_daten import IBAN_PROBE
+
+    kunde = orm_customer(bank_iban=IBAN_PROBE, bank_bic="ABCDDEFF")
+    seiten = _seiten(
+        _lang(invoice_type="credit_note", original_invoice_id=1, customer=kunde),
+        tmp_path,
+    )
+    assert len(seiten) > 1
+    assert not any(IBAN_PROBE in s for s in seiten[:-1])
+    assert IBAN_PROBE in seiten[-1]
+
+
 def test_entwurf_traegt_wasserzeichen_und_fuss_auf_jeder_seite(tmp_path):
     seiten = _seiten(_lang(), tmp_path, draft=True)
 
