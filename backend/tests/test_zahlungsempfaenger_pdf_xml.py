@@ -6,6 +6,11 @@ XML (ram:IBANID). Fall 337-3: Rechnung ohne Faelligkeit mit Zahlungshinweis,
 Firma hat IBAN -> weder PDF noch XML tragen die IBAN.
 Mustang: jede erzeugte XML laeuft durch validate (Skip nur wenn JAR fehlt;
 CI mit MUSTANG_ERWARTET=1 macht fehlendes JAR rot).
+
+Fuss-Nullprobe: die alte Formel (nicht Gutschrift und nicht ohne) liefert fuer
+diese IBAN-Literale dasselbe wie zahlungs_empfaenger.wer==Firma; messbar rot
+wird der Fuss erst bei mit_bank=True (337-3). self_billing braucht Kunden-
+USt-IdNr. (Seller-Rolle, BR-CO-26/BR-S-02).
 """
 from __future__ import annotations
 
