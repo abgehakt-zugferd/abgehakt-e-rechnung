@@ -21,6 +21,7 @@ Klammern.
 
 ### Behoben
 
+- **Ersteinrichtung prüft und speichert die Firmendaten wie die Einstellungen.** Ungültige USt-IdNr., IBAN, BIC oder Land werden abgelehnt; gültige USt-IdNr. werden normalisiert; alle Fehler erscheinen auf einmal. Bisher speicherte die Einrichtung ungeprüft und brach beim ersten Fehler ab.
 - **XML-Zahlungstext folgt jetzt der Belegsprache und Belegart wie das PDF.** Fehlt der Zahlungshinweis am Beleg, tragen PDF und ZUGFeRD BT-20 denselben Fallback (Sprache, Storno, Gutschrift); bisher blieb die XML fest bei einem deutschen Standardtext.
 - **Gutschriften: Anschriftbefunde nennen Leistenden und Empfänger richtig.** Fehlt bei einer Honorargutschrift die Anschrift des Kunden, erscheint sie als Befund zum Leistungserbringer; fehlt die der eigenen Firma, als Befund zum Leistungsempfänger. Bisher waren die Rollenetiketten vertauscht.
 - **Rechnungsprüfung erkennt Anschrift aus Leerzeichen bei Aussteller und Empfänger.** Name, Straße, PLZ und Ort gelten auch in der Prüfung als fehlend, wenn sie nur aus Leerzeichen bestehen; bisher zählte dort schon ein Leerzeichen als vorhanden.

@@ -23,15 +23,31 @@ def ist_eingerichtet(company: Company | None) -> bool:
     return bool(company and company.setup_completed_at is not None)
 
 
-def einrichtung_luecke(company: Company) -> str | None:
-    """Fehlermeldung, wenn die Pflichtangaben von POST /setup fehlen."""
-    if anschrift_luecken(company):
-        return "Bitte Firmenname und vollständige Anschrift angeben."
+STEUER_ODER_UST = (
+    "Steuernummer oder USt-IdNr. ist für § 14 UStG erforderlich."
+)
+ANSCHRIFT_LUECKE = "Bitte Firmenname und vollständige Anschrift angeben."
+
+
+def einrichtung_feldfehler(company: Company) -> dict[str, str]:
+    """Alle Einrichtungsluecken als Feld->Meldung (Anschrift, Steuer, Pflicht)."""
+    fehler: dict[str, str] = {}
+    if (luecken := anschrift_luecken(company)):
+        erstes = next(iter(luecken))
+        fehler[erstes] = ANSCHRIFT_LUECKE
     if not (company.tax_number or "").strip() and not (company.vat_id or "").strip():
-        return "Steuernummer oder USt-IdNr. ist für § 14 UStG erforderlich."
+        fehler["tax_number"] = STEUER_ODER_UST
     if (luecke := pflichtangaben(company).luecke()):
-        return f"Pflichtangaben für Rechnungen fehlen: {luecke}."
-    return None
+        meldung = f"Pflichtangaben für Rechnungen fehlen: {luecke}."
+        for feld in pflichtangaben(company).fehlend:
+            fehler.setdefault(feld, meldung)
+    return fehler
+
+
+def einrichtung_luecke(company: Company) -> str | None:
+    """Erste Fehlermeldung, wenn Pflichtangaben von POST /setup fehlen."""
+    fehler = einrichtung_feldfehler(company)
+    return next(iter(fehler.values()), None)
 
 
 def einrichtung_abschliessen(company: Company) -> None:
