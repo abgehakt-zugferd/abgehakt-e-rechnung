@@ -301,3 +301,18 @@ def test_monat_und_geld_nur_in_darstellung():
             if _GELD_REPLACE.search(z):
                 geld.append(f"{rel}: {z.strip()}")
     assert (monat, geld) == ([], []), {"monat": monat, "geld": geld}
+
+
+def test_tagesdatum_nur_in_darstellung():
+    """D-9 (Nachzug): TT.MM.JJJJ formatiert nur darstellung.datum_de.
+    belegsprache/ bleibt ausgenommen: dort formatiert Belegdarstellung das Datum
+    je Belegsprache, und darstellung importiert belegsprache (Zyklus)."""
+    treffer = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        if rel == "darstellung.py" or rel.startswith("services/belegsprache/"):
+            continue
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if re.search(r"""strftime\(\s*["']%d\.%m\.%Y["']""", z):
+                treffer.append(f"{rel}: {z.strip()}")
+    assert treffer == [], treffer
