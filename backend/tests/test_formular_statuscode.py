@@ -226,3 +226,49 @@ def test_einrichtung_prueffehler_ist_400(client, pg_session):
     })
     assert r.status_code == 400
     assert 'name="name"' in r.text
+
+
+def test_kunde_get_mit_unlesbarer_bestands_ust_ist_200(client, pg_session):
+    """Anzeige einer schon gespeicherten groben USt-IdNr. ist keine Ablehnung."""
+    from app.services.ust_id_pruefung import pruefe_ust_id_format
+    unlesbar = "DE" + "123456789/"
+    grob = pruefe_ust_id_format(unlesbar)
+    assert grob
+    kunde = _kunde(pg_session, customer_number="K-327-GET", vat_id=unlesbar)
+    r = client.get(f"/customers/{kunde.id}/bearbeiten")
+    assert r.status_code == 200
+    assert grob in r.text
+
+
+def test_kunde_get_mit_vies_error_query_ist_200(client, pg_session):
+    """Nach Speichern: ?vies_error= ist Auskunft auf dem GET, keine Ablehnung."""
+    from urllib.parse import quote
+    meldung = "Keine USt-IdNr. zum Pruefen."
+    kunde = _kunde(pg_session, customer_number="K-327-VIES")
+    r = client.get(
+        f"/customers/{kunde.id}/bearbeiten?vies_error={quote(meldung)}",
+    )
+    assert r.status_code == 200
+    assert meldung in r.text
+
+
+def test_firma_vies_auskunft_nach_speichern_ist_200(client, pg_session):
+    """_vies_nach_speichern mit saved=True: Daten sind gespeichert, Status 200."""
+    r = client.post(
+        "/settings/firma",
+        data=_firma_post(vat_id="", danach_vies="1", bestaetigt="1"),
+    )
+    assert r.status_code == 200
+    assert "Keine USt-IdNr. zum Pruefen." in r.text
+
+
+def test_settings_get_mit_error_query_ist_200(client):
+    """Redirect-Ziel /settings/?error=... zeigt Auskunft, lehnt nichts ab.
+
+    Pfad mit Slash: ohne ihn antwortet Starlette 307 auf /settings/.
+    """
+    from urllib.parse import quote
+    meldung = "Keine gültige E-Mail-Adresse: kein-mailadresse"
+    r = client.get(f"/settings/?error={quote(meldung)}")
+    assert r.status_code == 200
+    assert "kein-mailadresse" in r.text
