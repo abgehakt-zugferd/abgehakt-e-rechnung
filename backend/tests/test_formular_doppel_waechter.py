@@ -166,3 +166,28 @@ def test_belegrollen_nur_einmal_im_pruefkontext():
             if "besetzung(" in z:
                 treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
     assert treffer == [], treffer
+
+
+def _app_treffer_literal(fragment: str) -> list[str]:
+    treffer = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if fragment in z:
+                treffer.append(pfad.relative_to(_APP).as_posix())
+    return treffer
+
+
+def test_zahlbar_ohne_abzug_nur_in_belegsprache_de():
+    """D-6: Fallback „Zahlbar ohne Abzug.“ steht nur in texte_de.py."""
+    assert _app_treffer_literal("Zahlbar ohne Abzug.") == [
+        "services/belegsprache/texte_de.py",
+    ]
+
+
+def test_storno_zahlungstext_nur_in_belegsprache_de():
+    """D-6: Storno-Zahlungstext steht nur in texte_de.py (PDF und XML)."""
+    assert _app_treffer_literal(
+        "Stornorechnung zur ursprünglichen Rechnung."
+    ) == [
+        "services/belegsprache/texte_de.py",
+    ]
