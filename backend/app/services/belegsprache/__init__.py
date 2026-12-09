@@ -9,7 +9,7 @@ Sprache. Jeder Aufruf von `darstellung(sprache)` liefert einen unveraenderlichen
 Datensatz mit eigenen Formatmethoden.
 """
 
-from app.services.belegsprache.bestand import darstellung
+from app.services.belegsprache.bestand import belegdarstellung, darstellung
 from app.services.belegsprache.grundlagen import (
     Belegsprache,
     UnknownDocumentLanguageError,
@@ -22,6 +22,7 @@ __all__ = [
     "Belegdarstellung",
     "Belegsprache",
     "UnknownDocumentLanguageError",
+    "belegdarstellung",
     "darstellung",
     "dezimal_klartext",
     "resolve_belegsprache",

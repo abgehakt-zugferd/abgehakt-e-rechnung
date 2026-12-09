@@ -166,3 +166,60 @@ def test_belegrollen_nur_einmal_im_pruefkontext():
             if "besetzung(" in z:
                 treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
     assert treffer == [], treffer
+
+
+def _app_treffer_literal(fragment: str) -> list[str]:
+    treffer = []
+    for pfad in sorted(_APP.rglob("*.py")):
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if fragment in z:
+                treffer.append(pfad.relative_to(_APP).as_posix())
+    return treffer
+
+
+def test_zahlbar_ohne_abzug_nur_in_belegsprache_de():
+    """D-6: Fallback „Zahlbar ohne Abzug.“ steht nur in texte_de.py."""
+    assert _app_treffer_literal("Zahlbar ohne Abzug.") == [
+        "services/belegsprache/texte_de.py",
+    ]
+
+
+def test_storno_zahlungstext_nur_in_belegsprache_de():
+    """D-6: Storno-Zahlungstext steht nur in texte_de.py (PDF und XML)."""
+    assert _app_treffer_literal(
+        "Stornorechnung zur ursprünglichen Rechnung."
+    ) == [
+        "services/belegsprache/texte_de.py",
+    ]
+
+
+def test_zahlungsempfaenger_und_zahlungstext_je_einmal():
+    """D-6: Wer das Geld bekommt, bestimmt nur services/zahlungsempfaenger.py;
+    die Zahlungstext-Fallbacks liest nur belegsprache/zahlungstext_ausgabe.py."""
+    defs, leser = [], []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if re.search(r"def\s+(_hat_)?zahlungs_?empfaenger\b", z):
+                defs.append(rel)
+            if re.search(r"\.fallback_(zahlbar|gutschrift_\w+|storno)\b", z):
+                leser.append(rel)
+    assert defs == ["services/zahlungsempfaenger.py"], defs
+    assert set(leser) == {"services/belegsprache/zahlungstext_ausgabe.py"}, leser
+
+
+def test_belegdarstellung_nur_in_belegsprache():
+    """337-1: Beleg -> Darstellung loest nur belegsprache.belegdarstellung auf;
+    pdf_generator und der Zahlungstext rufen sie, statt die Sprache selbst zu lesen."""
+    defs, selbst = [], []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if re.search(r"def\s+belegdarstellung\b", z):
+                defs.append(rel)
+        if rel.startswith("services/pdf_generator/") or rel.endswith("zahlungstext_ausgabe.py"):
+            text = "\n".join(_py_zeilen_ohne_kommentar(pfad))
+            if "resolve_belegsprache(" in text:
+                selbst.append(rel)
+    assert defs == ["services/belegsprache/bestand.py"], defs
+    assert selbst == [], selbst

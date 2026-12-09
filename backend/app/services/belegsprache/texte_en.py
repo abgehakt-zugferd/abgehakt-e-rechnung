@@ -48,6 +48,7 @@ DARSTELLUNG_EN = {
     ),
     "fallback_gutschrift_ohne": "Credit note without payment request.",
     "fallback_zahlbar": "Payable without deduction.",
+    "fallback_storno": "Cancellation of the original invoice.",
     "storno_zahlungsbedingungen": "Cancellation of invoice {nummer}.",
     "storno_bemerkung": "Cancellation of invoice {nummer} dated {datum}.",
     "storno_gutschrift_bezug": "Cancellation of self-billed invoice {nummer} of {datum}.",

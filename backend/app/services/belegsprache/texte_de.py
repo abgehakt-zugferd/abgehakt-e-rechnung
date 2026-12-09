@@ -48,6 +48,7 @@ DARSTELLUNG_DE = {
     ),
     "fallback_gutschrift_ohne": "Gutschrift ohne Zahlungsaufforderung.",
     "fallback_zahlbar": "Zahlbar ohne Abzug.",
+    "fallback_storno": "Stornorechnung zur ursprünglichen Rechnung.",
     "storno_zahlungsbedingungen": "Storno zur Rechnung {nummer}.",
     "storno_bemerkung": "Storno zur Rechnung {nummer} vom {datum}.",
     "storno_gutschrift_bezug": "Storno zur Gutschrift {nummer} vom {datum}.",
