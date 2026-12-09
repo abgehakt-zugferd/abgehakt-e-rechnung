@@ -191,3 +191,18 @@ def test_storno_zahlungstext_nur_in_belegsprache_de():
     ) == [
         "services/belegsprache/texte_de.py",
     ]
+
+
+def test_zahlungsempfaenger_und_zahlungstext_je_einmal():
+    """D-6: Wer das Geld bekommt, bestimmt nur services/zahlungsempfaenger.py;
+    die Zahlungstext-Fallbacks liest nur belegsprache/zahlungstext_ausgabe.py."""
+    defs, leser = [], []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if re.search(r"def\s+(_hat_)?zahlungs_?empfaenger\b", z):
+                defs.append(rel)
+            if re.search(r"\.fallback_(zahlbar|gutschrift_\w+|storno)\b", z):
+                leser.append(rel)
+    assert defs == ["services/zahlungsempfaenger.py"], defs
+    assert set(leser) == {"services/belegsprache/zahlungstext_ausgabe.py"}, leser
