@@ -24,7 +24,11 @@ from app.services.ersteinrichtung import (
     einrichtung_abschliessen,
     einrichtung_feldfehler,
 )
-from app.services.formularfehler import erstes_fehlerfeld, fehler_ordnen
+from app.services.formularfehler import (
+    antwort_status,
+    erstes_fehlerfeld,
+    fehler_ordnen,
+)
 from app.services.pflichtangaben import RECHTSFORMEN
 
 router = APIRouter()
@@ -106,11 +110,11 @@ async def speichern(request: Request, db: Session = Depends(get_db)):
 
 
 def _mit_fehler(request: Request, db: Session, werte: dict, fehler: dict):
-    """400 statt Redirect: die Einrichtung bleibt offen, die Eingaben stehen noch da."""
+    """Formular erneut: Eingaben bleiben, Einrichtung offen (Status via antwort_status)."""
     return templates.TemplateResponse(request, "setup/index.html", {
         "company": _company(db),
         "werte": werte,
         "rechtsformen": RECHTSFORMEN,
         "fehler": fehler,
         "erstes_fehlerfeld": erstes_fehlerfeld(fehler, FELD_REIHENFOLGE),
-    }, status_code=400)
+    }, status_code=antwort_status(fehler))

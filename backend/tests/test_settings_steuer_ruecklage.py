@@ -53,7 +53,7 @@ def test_steuer_ruecklage_lehnt_hebesatz_ab(pg_session):
     vorher = pg_session.query(Company).filter(Company.id == 1).first().gewerbe_hebesatz
 
     antwort = client.post("/settings/firma", data=_firma_form(gewerbe_hebesatz="50"))
-    assert antwort.status_code == 200
+    assert antwort.status_code == 400
 
     pg_session.expire_all()
     nachher = pg_session.query(Company).filter(Company.id == 1).first().gewerbe_hebesatz

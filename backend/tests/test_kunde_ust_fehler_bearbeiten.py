@@ -59,7 +59,7 @@ def test_ust_fehler_laesst_stammdaten_unveraendert(client, pg_session):
     """322-1: abgelehnte USt-IdNr. darf den Kunden nicht dirty setzen."""
     kunde = _kunde(pg_session)
     r = _post_ust_fehler(client, kunde)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS in r.text
     assert kunde.name == NAME_ALT
     assert not pg_session.is_modified(kunde)
@@ -70,6 +70,6 @@ def test_ust_fehler_zeigt_eingegebene_vat_id(client, pg_session):
     """322-2: Formularfeld vat_id behält die abgelehnte Eingabe."""
     kunde = _kunde(pg_session)
     r = _post_ust_fehler(client, kunde)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS in r.text
     assert _vat_id_feld(r.text) == UST_FALSCH

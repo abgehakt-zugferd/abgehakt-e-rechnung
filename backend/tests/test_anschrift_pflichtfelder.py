@@ -121,7 +121,7 @@ def test_kunde_anlegen_leerraum_feldfehler_kein_kunde(client, pg_session, feld):
     nummer = f"K-329-A-{feld}"
     daten = _kunde_daten(customer_number=nummer, **{feld: LEER})
     r = client.post("/customers/neu", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, feld, HINWEIS)
     pg_session.expire_all()
     assert pg_session.query(Customer).filter(
@@ -140,7 +140,7 @@ def test_kunde_bearbeiten_leerraum_feldfehler_db_unveraendert(
         **{feld: LEER},
     )
     r = client.post(f"/customers/{kunde.id}/bearbeiten", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, feld, HINWEIS)
     pg_session.expire_all()
     geladen = pg_session.query(Customer).filter(Customer.id == kunde.id).one()
@@ -156,7 +156,7 @@ def test_firma_leerraum_feldfehler_alter_name_bleibt(client, pg_session, feld):
     alter_name = firma.name
     daten = _firma_daten(**{feld: LEER})
     r = client.post("/settings/firma", data=daten)
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, feld, HINWEIS)
     pg_session.expire_all()
     assert _firma(pg_session).name == alter_name

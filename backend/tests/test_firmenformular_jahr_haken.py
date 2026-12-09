@@ -36,7 +36,7 @@ def test_jahr_haken_abgewaehlt_wird_gespeichert(client, pg_session):
 
 def test_jahr_haken_abgewaehlt_bleibt_bei_fehler_abgewaehlt(client, pg_session):
     r = client.post("/settings/firma", data=_ohne_haken(bank_iban=IBAN_FALSCH))
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "checked" not in _jahr_haken(r.text)
     assert _firma(pg_session).invoice_year_in_number is True
 

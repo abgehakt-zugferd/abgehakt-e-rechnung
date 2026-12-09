@@ -10,8 +10,7 @@ from app.database import get_db
 from app.models.customer import Customer
 from app.models.company import Company
 from app.services.customer_number import next_customer_number
-from app.services import kundenformular as kform
-from app.services import ust_id_maske
+from app.services import formularfehler, kundenformular as kform, ust_id_maske
 from app.services.bankverbindung import bank_uebernehmen
 from app.services.steuerstatus import UST_STATUS_UNGEKLAERT
 from app.branding import register_branding_globals
@@ -45,7 +44,7 @@ def _render_form(
         "error": error,
         "company_vat_id": company.vat_id if company else None,
         "hinweis": hinweis,
-    })
+    }, status_code=formularfehler.antwort_status(fehler))
 
 
 def _number_taken(db: Session, number: str, exclude_id=None) -> bool:

@@ -35,7 +35,7 @@ def test_steuerfehler_am_eigenen_feld(client, pg_session, feld, wert, begriff):
     firma = _firma(pg_session)
     snap = _snapshot(firma)
     r = client.post("/settings/firma", data=_volle_eingabe(**{feld: wert}))
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, feld, begriff)
     for anderes in _STEUERFELDER:
         if anderes != feld:
@@ -49,7 +49,7 @@ def test_alle_steuerfehler_auf_einmal(client, pg_session):
     r = client.post("/settings/firma", data=_volle_eingabe(
         kst_satz_percent="abc", soli_auf_kst_percent="99", gewerbe_hebesatz="50",
     ))
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert_feldfehler(r.text, "kst_satz_percent", "Körperschaftsteuer")
     assert_feldfehler(r.text, "soli_auf_kst_percent", "Solidaritätszuschlag")
     assert_feldfehler(r.text, "gewerbe_hebesatz", "Gewerbehebesatz")

@@ -60,7 +60,7 @@ def test_kunde_neue_nummer_mit_falscher_laenge_wird_abgelehnt(client, pg_session
         f"/customers/{kunde.id}/bearbeiten",
         data=_kundenformular(customer_number="K-314", country="LU", vat_id=LU_ZU_LANG),
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS in r.text
     assert _lade(pg_session, kunde.id).vat_id == LU_PASST
 
@@ -70,7 +70,7 @@ def test_neuer_kunde_mit_falscher_laenge_wird_nicht_angelegt(client, pg_session)
         "/customers/neu",
         data=_kundenformular(customer_number="K-314-NEU", country="LU", vat_id=LU_ZU_LANG),
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS in r.text
     pg_session.expire_all()
     assert pg_session.query(Customer).filter(
@@ -144,7 +144,7 @@ def test_passende_nummer_wird_gespeichert(client, pg_session):
 def test_firma_neue_nummer_mit_falscher_laenge_wird_abgelehnt(client, pg_session):
     client.post("/settings/firma", data=_firmenformular())
     r = client.post("/settings/firma", data=_firmenformular(vat_id="DE" + "12345678"))
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert HINWEIS in r.text
     assert _firma(pg_session).vat_id != "DE" + "12345678"
 

@@ -99,7 +99,7 @@ def test_betreff_mit_zeilenumbruch_wird_beim_speichern_abgelehnt(pg_session):
             "mail_text_en": "",
         },
     )
-    assert r.status_code == 200
+    assert r.status_code == 400
     assert "Zeilenumbruch" in r.text or "Zeile" in r.text
     assert "Rechnung\nBcc: attacker@example.org" in r.text or "attacker@example.org" in r.text
     pg_session.expire_all()

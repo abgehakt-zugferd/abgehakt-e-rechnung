@@ -60,7 +60,7 @@ def test_kunden_speichern_lehnt_iban_mit_falscher_pruefziffer_ab(pg_session):
             "bank_iban": IBAN_AZ_FALSCHE_PZ,
         },
     )
-    assert r.status_code == 200, "Formularfehler erwartet, kein Redirect"
+    assert r.status_code == 400, "Formularfehler erwartet, kein Redirect"
     assert "IBAN" in r.text
     assert IBAN_AZ_FALSCHE_PZ in r.text
     pg_session.expire_all()
@@ -182,7 +182,7 @@ def test_einstellungen_lehnen_falsche_iban_pruefziffer_ab(pg_session):
         "/settings/firma",
         data=_firma_form(bank_iban=IBAN_AZ_FALSCHE_PZ),
     )
-    assert antwort.status_code == 200
+    assert antwort.status_code == 400
     assert "IBAN" in antwort.text
     pg_session.expire_all()
     assert pg_session.query(Company).filter(Company.id == 1).first().bank_iban == vorher

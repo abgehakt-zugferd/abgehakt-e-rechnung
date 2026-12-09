@@ -274,7 +274,7 @@ def test_einstellungen_speichern_die_pflichtangaben(pg_session, client):
 def test_einstellungen_ohne_gueltige_rechtsform_speichern_nichts(pg_session, client, rechtsform):
     antwort = client.post("/settings/firma", data=_firma_form(rechtsform=rechtsform, city="Anderswo"))
 
-    assert antwort.status_code == 200
+    assert antwort.status_code == 400
     assert "Rechtsform" in antwort.text
     pg_session.expire_all()
     firma = pg_session.get(Company, 1)

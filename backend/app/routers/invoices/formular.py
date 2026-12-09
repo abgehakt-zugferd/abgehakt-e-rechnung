@@ -37,6 +37,7 @@ from app.routers.invoices.vorlagen import templates
 from app.services import anzahlungen
 from app.services.auftragszahlung import ist_rechnungsauftrag
 from app.services.belegsprache import darstellung
+from app.services.formularfehler import antwort_status
 from app.services.invoice_number import generate_next_invoice_number
 from app.services.rechnung.fehler import RechnungFehler
 from app.services.leistungszeit import parse_leistungszeit_from_form
@@ -84,7 +85,10 @@ def _neues_formular(request: Request, customers, company, today, delivery_defaul
         "ersetzt": zustand.ersetzt_beleg,
         "anzahlung_gewaehlt": [],
         "anzahlung_fuer": None,
-    }, status_code=(400 if ersetzt_angefragt else 404) if zustand.error else 200)
+    }, status_code=(
+        404 if zustand.error and not ersetzt_angefragt
+        else antwort_status(zustand.error)
+    ))
 
 
 @router.get("/neu", response_class=HTMLResponse)
@@ -180,7 +184,7 @@ def _anzahlung_verknuepfen(db: Session, invoice: Invoice, form) -> None:
 
 
 def _bearbeiten_antwort(request: Request, db: Session, invoice: Invoice,
-                        meldung: str | None, **antwort):
+                        meldung: str | None):
     company = db.query(Company).filter(Company.id == 1).first()
     terms_de, terms_en = _firmen_zahlung_vorbelegung(
         company, fuer_auftrag=ist_rechnungsauftrag(invoice),
@@ -200,7 +204,7 @@ def _bearbeiten_antwort(request: Request, db: Session, invoice: Invoice,
         "error": meldung,
         "anzahlung_gewaehlt": anzahlungen.gewaehlte_ids(invoice),
         "anzahlung_fuer": str(invoice.id),
-    }, **antwort)
+    }, status_code=antwort_status(meldung))
 
 
 @router.get("/{invoice_id}/bearbeiten", response_class=HTMLResponse)
@@ -210,9 +214,9 @@ def edit_invoice_form(invoice_id: uuid.UUID, request: Request, db: Session = Dep
 
 
 def _bearbeiten_mit_fehler(request: Request, db: Session, invoice: Invoice, meldung: str):
-    """Das Formular noch einmal, mit Meldung. 400, weil nichts gespeichert wurde."""
+    """Formular noch einmal mit Meldung; Status ueber antwort_status (nichts gespeichert)."""
     db.rollback()
-    return _bearbeiten_antwort(request, db, invoice, meldung, status_code=400)
+    return _bearbeiten_antwort(request, db, invoice, meldung)
 
 
 def _eingaben_uebernehmen(db: Session, invoice: Invoice, company: Company, form):
