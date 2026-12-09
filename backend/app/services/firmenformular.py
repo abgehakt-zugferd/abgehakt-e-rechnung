@@ -1,7 +1,8 @@
-"""Gemeinsame Formularlogik fuer Firmeneinstellungen (POST /settings/firma).
+"""Gemeinsame Formularlogik fuer Firmeneinstellungen und Ersteinrichtung.
 
-Ersteinrichtung (setup) speichert die USt-IdNr. heute ungeprueft (D-5); spaeter
-soll sie `eingaben_pruefen` unveraendert aufrufen koennen.
+Stammdaten (Anschrift, Land, Rechtsform, Bank, USt-IdNr., Register) prueft und
+schreibt `stammdaten_pruefen` / `stammdaten_uebernehmen`. Die Firmenmaske ergaenzt
+nur maskeneigene Felder; POST /setup ruft dieselben Bausteine.
 """
 from __future__ import annotations
 
@@ -103,31 +104,52 @@ def werte_aus_firma(company: Company) -> dict:
     )
 
 
-def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
-    """Sammelt alle Feldfehler; leeres dict heisst speicherbereit.
-
-    setup kann dieselbe Funktion spaeter unveraendert aufrufen.
-    """
+def stammdaten_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
+    """Anschrift, Land, Rechtsform, Bank, USt-IdNr.; Einrichtung und Maske."""
     fehler: dict[str, str] = {}
     fehler.update(anschrift_pruefen(werte))
-    if (meldung := pruefe_praefix(werte["invoice_prefix"])):
-        fehler["invoice_prefix"] = meldung
     if (meldung := land_pruefen(werte["country"])):
         fehler["country"] = meldung
-    if werte["rechtsform"] not in RECHTSFORMEN:
+    if werte.get("rechtsform") not in RECHTSFORMEN:
         fehler["rechtsform"] = RECHTSFORM_PFLICHT
+    fehler.update(bank_feldfehler(werte.get("bank_iban"), werte.get("bank_bic")))
+    if (meldung := ust_id_maske.pruefen(eintrag, werte.get("vat_id"))):
+        fehler["vat_id"] = meldung
+    return fehler
+
+
+def stammdaten_uebernehmen(company: Company, werte: dict) -> str | None:
+    """Schreibt Stammdaten. USt zuerst (nebenwirkungsfrei bei Fehler)."""
+    # ZUERST pruefen, dann erst etwas setzen (siehe Kommentar in settings.save_company
+    # zum Praefix / GoBD-Archiv). uebernehmen ist nebenwirkungsfrei bei Fehler.
+    if (meldung := ust_id_maske.uebernehmen(company, werte["vat_id"])):
+        return meldung
+    anschrift_uebernehmen(company, werte)
+    company.tax_number = werte["tax_number"].strip() or None
+    bank_uebernehmen(company, werte)
+    company.rechtsform = werte["rechtsform"]
+    company.sitz = werte["sitz"].strip() or None
+    company.registergericht = werte["registergericht"].strip() or None
+    company.registernummer = werte["registernummer"].strip() or None
+    company.vertretung = werte["vertretung"].strip() or None
+    company.aufsichtsrat_vorsitz = werte["aufsichtsrat_vorsitz"].strip() or None
+    return None
+
+
+def eingaben_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
+    """Sammelt alle Feldfehler; leeres dict heisst speicherbereit."""
+    fehler = stammdaten_pruefen(werte=werte, eintrag=eintrag)
+    if (meldung := pruefe_praefix(werte["invoice_prefix"])):
+        fehler["invoice_prefix"] = meldung
     _, steuer_fehler = steuer_eingaben_lesen(
         werte["kst_satz_percent"], werte["soli_auf_kst_percent"],
         werte["gewerbe_hebesatz"],
     )
     fehler.update(steuer_fehler)
-    fehler.update(bank_feldfehler(werte["bank_iban"], werte["bank_bic"]))
     if not werte["payment_terms_default"].strip():
         fehler["payment_terms_default"] = ZAHLUNG_PFLICHT
     if not werte["payment_terms_default_en"].strip():
         fehler["payment_terms_default_en"] = ZAHLUNG_PFLICHT
-    if (meldung := ust_id_maske.pruefen(eintrag, werte["vat_id"])):
-        fehler["vat_id"] = meldung
     return fehler_ordnen(fehler, FELD_REIHENFOLGE)
 
 
@@ -136,20 +158,9 @@ def speichern(company: Company, werte: dict) -> str | None:
 
     Rueckgabe: USt-Meldung von uebernehmen (sollte None sein) oder None.
     """
-    # ZUERST pruefen, dann erst etwas setzen (siehe Kommentar in settings.save_company
-    # zum Praefix / GoBD-Archiv). uebernehmen ist nebenwirkungsfrei bei Fehler.
-    if (meldung := ust_id_maske.uebernehmen(company, werte["vat_id"])):
+    if (meldung := stammdaten_uebernehmen(company, werte)):
         return meldung
-    anschrift_uebernehmen(company, werte)
-    company.tax_number = werte["tax_number"].strip() or None
     company.contact_name = werte["contact_name"].strip() or None
-    bank_uebernehmen(company, werte)
-    company.rechtsform = werte["rechtsform"]
-    company.sitz = werte["sitz"].strip() or None
-    company.registergericht = werte["registergericht"].strip() or None
-    company.registernummer = werte["registernummer"].strip() or None
-    company.vertretung = werte["vertretung"].strip() or None
-    company.aufsichtsrat_vorsitz = werte["aufsichtsrat_vorsitz"].strip() or None
     company.invoice_prefix = (
         werte["invoice_prefix"].strip() or DEFAULT_INVOICE_PREFIX
     )

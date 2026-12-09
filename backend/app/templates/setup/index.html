@@ -1,8 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Ersteinrichtung{% endblock %}
 
+{% set fehler = fehler if fehler is defined else {} %}
+{% set erstes = erstes_fehlerfeld if erstes_fehlerfeld is defined else None %}
+{% set werte = werte if werte is defined else {} %}
+{% import "partials/formular_feld.html" as feld %}
+{% import "partials/land_auswahl.html" as land_auswahl %}
+
 {% macro wert(feld) -%}
-{{ (werte.get(feld) if werte else (company[feld] if company else '')) or '' }}
+{{ werte.get(feld) or '' }}
 {%- endmacro %}
 
 {% block content %}
@@ -14,28 +20,20 @@
         <em>Einstellungen</em> ändern.
     </p>
 
-    {% if fehler %}
-    <div data-setup-fehler style="margin-bottom:20px; padding:12px 16px; border:2px solid var(--red, #b00); background:var(--panel);">
-        {{ fehler }}
-    </div>
-    {% endif %}
+    {% include "partials/formular_fehler_zusammenfassung.html" %}
 
     <form method="post" action="/setup">
         <fieldset style="border:2px solid var(--border-hi); padding:16px; margin-bottom:20px;">
             <legend>Firma</legend>
-            <label>Firmenname *<br>
-                <input type="text" name="name" value="{{ wert('name') }}" required class="input"></label><br><br>
-            <label>Straße und Hausnummer *<br>
-                <input type="text" name="address_line1" value="{{ wert('address_line1') }}" required class="input"></label><br><br>
-            <label>Adresszusatz<br>
-                <input type="text" name="address_line2" value="{{ wert('address_line2') }}" class="input"></label><br><br>
-            <label>PLZ *<br>
-                <input type="text" name="zip_code" value="{{ wert('zip_code') }}" required class="input" style="max-width:140px;"></label>
-            <label>Ort *<br>
-                <input type="text" name="city" value="{{ wert('city') }}" required class="input"></label><br><br>
+            {{ feld.text('name', 'Firmenname', werte, fehler, erstes, required=true) }}
+            {{ feld.text('address_line1', 'Straße und Hausnummer', werte, fehler, erstes, required=true) }}
+            {{ feld.text('address_line2', 'Adresszusatz', werte, fehler, erstes) }}
+            {{ feld.text('zip_code', 'PLZ', werte, fehler, erstes, required=true, style='max-width:140px;') }}
+            {{ feld.text('city', 'Ort', werte, fehler, erstes, required=true) }}
             <label>Land<br>
-                {% import "partials/land_auswahl.html" as land_auswahl %}
-                {{ land_auswahl.land_auswahl('country', wert('country') or 'DE', liste=ISO_LAENDER) }}</label>
+                {{ land_auswahl.land_auswahl('country', wert('country') or 'DE', liste=ISO_LAENDER, attrs=feld.fehler_attribute('country', fehler, erstes)) }}
+                {{ feld.fehlerzeile('country', fehler) }}
+            </label>
         </fieldset>
 
         <fieldset style="border:2px solid var(--border-hi); padding:16px; margin-bottom:20px;">
@@ -44,23 +42,12 @@
                 Pflichtangaben auf Geschäftsbriefen (§ 35a GmbHG, § 80 AktG, §§ 37a, 125a HGB).
                 Registergericht, Registernummer und Vertretung braucht nur, wer im Register eingetragen ist.
             </p>
-            <label>Rechtsform *<br>
-                <select name="rechtsform" required class="input">
-                    <option value="">Bitte wählen</option>
-                    {% for schluessel, bezeichnung in rechtsformen.items() %}
-                    <option value="{{ schluessel }}"{% if wert('rechtsform') == schluessel %} selected{% endif %}>{{ bezeichnung }}</option>
-                    {% endfor %}
-                </select></label><br><br>
-            <label>Registergericht<br>
-                <input type="text" name="registergericht" value="{{ wert('registergericht') }}" placeholder="Amtsgericht …" class="input"></label><br><br>
-            <label>Registernummer<br>
-                <input type="text" name="registernummer" value="{{ wert('registernummer') }}" placeholder="HRB …" class="input font-mono"></label><br><br>
-            <label>Sitz (falls abweichend vom Ort)<br>
-                <input type="text" name="sitz" value="{{ wert('sitz') }}" class="input"></label><br><br>
-            <label>Geschäftsführung / Vorstand (alle)<br>
-                <input type="text" name="vertretung" value="{{ wert('vertretung') }}" placeholder="Vorname Name, Vorname Name" class="input"></label><br><br>
-            <label>Vorsitz des Aufsichtsrats (falls vorhanden)<br>
-                <input type="text" name="aufsichtsrat_vorsitz" value="{{ wert('aufsichtsrat_vorsitz') }}" class="input"></label>
+            {{ feld.auswahl('rechtsform', 'Rechtsform', rechtsformen, werte, fehler, erstes, required=true) }}
+            {{ feld.text('registergericht', 'Registergericht', werte, fehler, erstes, placeholder='Amtsgericht …') }}
+            {{ feld.text('registernummer', 'Registernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='HRB …') }}
+            {{ feld.text('sitz', 'Sitz (falls abweichend vom Ort)', werte, fehler, erstes) }}
+            {{ feld.text('vertretung', 'Geschäftsführung / Vorstand (alle)', werte, fehler, erstes, placeholder='Vorname Name, Vorname Name') }}
+            {{ feld.text('aufsichtsrat_vorsitz', 'Vorsitz des Aufsichtsrats (falls vorhanden)', werte, fehler, erstes) }}
         </fieldset>
 
         <fieldset style="border:2px solid var(--border-hi); padding:16px; margin-bottom:20px;">
@@ -68,24 +55,17 @@
             <p style="color:var(--text-dim); margin-bottom:12px;">
                 Mindestens eine der beiden Nummern ist nach § 14 UStG Pflicht.
             </p>
-            <label>Steuernummer<br>
-                <input type="text" name="tax_number" value="{{ wert('tax_number') }}" placeholder="123/456/78901" class="input font-mono"></label><br><br>
-            <label>USt-IdNr.<br>
-                <input type="text" name="vat_id" value="{{ wert('vat_id') }}" placeholder="DE123456789" class="input font-mono"></label>
+            {{ feld.text('tax_number', 'Steuernummer', werte, fehler, erstes, klasse='input font-mono', placeholder='123/456/78901') }}
+            {{ feld.text('vat_id', 'USt-IdNr.', werte, fehler, erstes, klasse='input font-mono', placeholder='DE123456789') }}
         </fieldset>
 
         <fieldset style="border:2px solid var(--border-hi); padding:16px; margin-bottom:20px;">
             <legend>Kontakt und Bank</legend>
-            <label>E-Mail<br>
-                <input type="email" name="email" value="{{ wert('email') }}" class="input"></label><br><br>
-            <label>Telefon<br>
-                <input type="tel" name="phone" value="{{ wert('phone') }}" class="input"></label><br><br>
-            <label>IBAN<br>
-                <input type="text" name="bank_iban" value="{{ wert('bank_iban') }}" class="input font-mono"></label><br><br>
-            <label>BIC<br>
-                <input type="text" name="bank_bic" value="{{ wert('bank_bic') }}" class="input font-mono"></label><br><br>
-            <label>Bank<br>
-                <input type="text" name="bank_name" value="{{ wert('bank_name') }}" class="input"></label>
+            {{ feld.text('email', 'E-Mail', werte, fehler, erstes, typ='email') }}
+            {{ feld.text('phone', 'Telefon', werte, fehler, erstes, typ='tel') }}
+            {{ feld.text('bank_iban', 'IBAN', werte, fehler, erstes, klasse='input font-mono') }}
+            {{ feld.text('bank_bic', 'BIC', werte, fehler, erstes, klasse='input font-mono') }}
+            {{ feld.text('bank_name', 'Bank', werte, fehler, erstes) }}
         </fieldset>
 
         {#
