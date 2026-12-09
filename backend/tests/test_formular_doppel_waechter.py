@@ -132,3 +132,37 @@ def test_steuer_vorgaben_nur_im_modell():
     for muster, orte in zuweisungen.items():
         assert orte == ["models/company.py"], f"{muster}: {orte}"
     assert decimals == [], decimals
+
+
+# Nur Name-/Adress-Befunde der Anschrift, nicht TAX_ID / BUYER_MISSING / VAT_ID.
+_ANSCHRIFT_BEFUND = re.compile(
+    r'["\'](?:SELF_BILLING_)?(?:SELLER|BUYER)_(?:NAME|ADDRESS)_MISSING["\']',
+)
+
+
+def test_anschrift_befunde_nur_in_anschrift_modul():
+    """335: Codes *_NAME_MISSING / *_ADDRESS_MISSING entstehen nur in
+    pruefregeln/anschrift.py; Aussteller und Empfaenger rufen den Baustein."""
+    treffer = []
+    bereich = _APP / "services" / "pruefregeln"
+    for pfad in sorted(bereich.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if _ANSCHRIFT_BEFUND.search(z):
+                treffer.append(rel)
+    assert set(treffer) == {"services/pruefregeln/anschrift.py"}, treffer
+    text = "\n".join(
+        _py_zeilen_ohne_kommentar(bereich / "anschrift.py")
+    )
+    assert "def anschrift_befunde(" in text
+
+
+def test_belegrollen_nur_einmal_im_pruefkontext():
+    """336-1: Die Rollen eines Belegs entstehen einmal (validator._pruefkontext,
+    Feld Pruefkontext.rollen); keine Pruefregel ruft besetzung( selbst."""
+    treffer = []
+    for pfad in sorted((_APP / "services" / "pruefregeln").rglob("*.py")):
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if "besetzung(" in z:
+                treffer.append(f"{pfad.relative_to(_APP).as_posix()}: {z.strip()}")
+    assert treffer == [], treffer

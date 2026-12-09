@@ -16,6 +16,7 @@ from app.models.company import Company
 from app.models.invoice import Invoice
 from app.services import anzahlungen
 from app.services.belegart import UnknownInvoiceTypeError, belegart
+from app.services.belegrollen import besetzung
 from app.services.ersatzrechnung import pruefe_finalisierbar
 from app.services.pruefregeln import (
     aussteller,
@@ -91,4 +92,5 @@ def _pruefkontext(invoice: Invoice, company: Company) -> Pruefkontext:
         # EN 16931 BR-33 verlangt den Grund zum Abzug.
         abzug_betrag=getattr(invoice, "abzug_betrag", None),
         abzug_grund=getattr(invoice, "abzug_grund", None),
+        rollen=None if art is None else besetzung(invoice, company, invoice.customer),
     )

@@ -1,8 +1,8 @@
 """§ 14 Abs. 4 Nr. 1 UStG – Leistungsempfänger."""
 from decimal import Decimal
 
-from app.services.adresse import anschrift_luecken
 from app.services.kunde_zuordenbar import Zuordnung, meldung_fuer, zuordnung_von
+from app.services.pruefregeln.anschrift import erwerber_befunde
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 from app.services.pruefregeln.ust_id import ust_id_befunde
@@ -37,42 +37,15 @@ def _ae_land_ust_id_befunde(invoice, tax_category, customer) -> list[Issue]:
     return befunde
 
 
-def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
-    invoice = kontext.invoice
-    gross = invoice.gross_total
-    tax_category = kontext.steuerkategorie
-    customer = invoice.customer
-    if not customer:
-        return [Issue("BUYER_MISSING", "error", "Kein Kunde zugeordnet.", "customer_id")]
-    # Zuordnung nur am Entwurf (#173): /pruefen laeuft fuer jeden Status und
-    # wuerde sonst gestellte Belege nach Spaet-Deaktivierung ungueltig speichern.
-    # Status steht am Beleg (Pruefkontext.invoice); Finalisieren allein reicht
-    # nicht, weil Entwuerfe auch ueber /pruefen und speichern geprueft werden.
-    if getattr(invoice, "status", None) == "draft":
-        lage = zuordnung_von(customer)
-        if lage is not Zuordnung.ZUORDENBAR:
-            return [Issue(
-                "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
-            )]
-    befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
-    luecken = anschrift_luecken(customer)
-    if "name" in luecken:
-        befunde.append(Issue(
-            "BUYER_NAME_MISSING", "error",
-            "Name des Kunden fehlt.", "customer.name",
-        ))
-    if luecken.keys() - {"name"}:  # Strasse, PLZ oder Ort
-        befunde.append(Issue(
-            "BUYER_ADDRESS_MISSING", "error",
-            "Vollständige Adresse des Kunden fehlt.", "customer.address",
-        ))
-
+def _empfaenger_hinweise(invoice, tax_category, customer) -> list[Issue]:
     # Hoher Rechnungsbetrag ohne USt-IdNr. des Empfängers → Hinweis (kein harter Fehler).
     # § 14a Abs. 1 UStG verlangt die USt-IdNr. des Empfängers nur bei Leistungen i.S.d.
     # § 3a Abs. 2 UStG (grenzüberschreitend/Reverse Charge, Kategorie AE) bzw.
     # § 14a Abs. 3 UStG (innergemeinschaftliche Lieferung, Kategorie K),
     # nicht generell bei inländischen B2B-Rechnungen über 10.000 €. Eine inländische Rechnung
     # über 10.000 € an einen Kunden ohne USt-IdNr. ist zulässig und darf nicht blockiert werden.
+    befunde: list[Issue] = []
+    gross = invoice.gross_total
     if gross > Decimal("10000") and not customer.vat_id:
         befunde.append(Issue(
             "HIGH_VALUE_NO_BUYER_VAT_ID", "warning",
@@ -103,4 +76,26 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
             customer, prefix="BUYER", field="customer.vat_id",
             format_severity=schwere,
         ))
+    return befunde
+
+
+def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
+    invoice = kontext.invoice
+    tax_category = kontext.steuerkategorie
+    customer = invoice.customer
+    if not customer:
+        return [Issue("BUYER_MISSING", "error", "Kein Kunde zugeordnet.", "customer_id")]
+    # Zuordnung nur am Entwurf (#173): /pruefen laeuft fuer jeden Status und
+    # wuerde sonst gestellte Belege nach Spaet-Deaktivierung ungueltig speichern.
+    # Status steht am Beleg (Pruefkontext.invoice); Finalisieren allein reicht
+    # nicht, weil Entwuerfe auch ueber /pruefen und speichern geprueft werden.
+    if getattr(invoice, "status", None) == "draft":
+        lage = zuordnung_von(customer)
+        if lage is not Zuordnung.ZUORDENBAR:
+            return [Issue(
+                "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
+            )]
+    befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
+    befunde.extend(erwerber_befunde(kontext))
+    befunde.extend(_empfaenger_hinweise(invoice, tax_category, customer))
     return befunde
