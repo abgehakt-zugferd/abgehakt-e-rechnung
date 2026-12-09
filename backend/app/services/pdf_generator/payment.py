@@ -11,18 +11,12 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.platypus import Image, KeepTogether, Paragraph, Table, TableStyle
 
 from app.services.bankverbindung import iban_fuer_ausgabe
-from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.epc_qr import build_epc_payload, qr_png_bytes
 from app.services.iban import IbanProfil
+from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 from .layout import QR_KANTE, description_markup
-from .logic import zahlung_an_kunde_beleg, zahlungs_empfaenger
-
-
-def payment_text(invoice, company, d):
-    """PDF-Zahlungstext; d bleibt in der Signatur fuer den Aufrufer (blocks)."""
-    _ = d
-    return zahlungstext_fuer_ausgabe(invoice, company)
+from .logic import zahlung_an_kunde_beleg
 
 
 def zahlungsblock(invoice, company, small, d, payment_text_value, schrift):

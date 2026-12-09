@@ -19,6 +19,7 @@ from reportlab.platypus import (
 
 from app.services.adresse import bereinige_adresszeile2
 from app.services.belegart import belegart, im_gutschriftverfahren
+from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.pdf_spalten import spaltenbreiten
 
 from .layout import (
@@ -37,7 +38,7 @@ from .logic import (
     build_item_rows,
     document_title,
 )
-from .payment import payment_text, zahlungsblock
+from .payment import zahlungsblock
 
 
 @dataclass(frozen=True)
@@ -144,7 +145,7 @@ def append_fusstext(story, invoice, styles: Styles):
 
 def append_zahlungsblock(story, invoice, company, d, styles: Styles, body_font):
     story.append(Spacer(1, 0.8 * cm))
-    text = payment_text(invoice, company, d)
+    text = zahlungstext_fuer_ausgabe(invoice, company)
     story.extend(zahlungsblock(invoice, company, styles.small, d, text, body_font))
 
 

@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.pdf_generator.logic import belegdarstellung
-from app.services.pdf_generator.payment import payment_text
+from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.zugferd_xml import generate_xml
 from tests.factories import company_stub, customer_stub, zugferd_invoice_stub
 from tests.test_zugferd_xml import _parse, _text
@@ -34,7 +33,8 @@ def _bt20(invoice, company):
 
 
 def _pdf_zahlung(invoice, company):
-    return payment_text(invoice, company, belegdarstellung(invoice))
+    # Derselbe Aufruf wie pdf_generator/blocks.append_zahlungsblock.
+    return zahlungstext_fuer_ausgabe(invoice, company)
 
 
 @pytest.mark.parametrize(

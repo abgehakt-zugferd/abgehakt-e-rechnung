@@ -8,7 +8,6 @@ from xml.sax.saxutils import escape
 from reportlab.platypus import Paragraph
 
 from app.models.invoice import Invoice
-from app.services.auftragszahlung import ohne_ueberweisungsaufforderung
 from app.services.belegart import belegart, zahlung_an_kunde
 from app.services.belegsprache import Belegdarstellung, darstellung, resolve_belegsprache
 from app.services.zugferd_xml import EXEMPTION_REASONS
@@ -39,20 +38,6 @@ def belegdarstellung(invoice) -> Belegdarstellung:
 def zahlung_an_kunde_beleg(invoice) -> bool:
     """Gutschrift: Überweisung an den Kunden (nicht an die Firma)."""
     return ist_gutschrift(invoice)
-
-
-def zahlungs_empfaenger(invoice, company):
-    """(Name, IBAN, BIC, Bankname) für Anzeige und EPC-QR, oder None."""
-    if ohne_ueberweisungsaufforderung(invoice):
-        return None
-    customer = invoice.customer
-    if zahlung_an_kunde_beleg(invoice):
-        if not customer or not customer.bank_iban:
-            return None
-        return (customer.name, customer.bank_iban, customer.bank_bic, customer.bank_name)
-    if company.bank_iban:
-        return (company.name, company.bank_iban, company.bank_bic, company.bank_name)
-    return None
 
 
 def document_title(invoice) -> str:

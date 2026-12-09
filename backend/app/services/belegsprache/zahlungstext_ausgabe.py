@@ -6,19 +6,9 @@ Nicht zahlungstext_in_belegsprache (Speichern/Finalisieren in zahlungsvorgabe).
 """
 from __future__ import annotations
 
-from app.services.auftragszahlung import ohne_ueberweisungsaufforderung
 from app.services.belegart import belegart, zahlung_an_kunde
 from app.services.belegsprache import darstellung, resolve_belegsprache
-
-
-def _hat_zahlungsempfaenger(invoice, company) -> bool:
-    """Wie pdf_generator.logic.zahlungs_empfaenger, nur als Ja/Nein."""
-    if ohne_ueberweisungsaufforderung(invoice):
-        return False
-    if zahlung_an_kunde(getattr(invoice, "invoice_type", None)):
-        kunde = getattr(invoice, "customer", None)
-        return bool(kunde and getattr(kunde, "bank_iban", None))
-    return bool(company and getattr(company, "bank_iban", None))
+from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 
 def zahlungstext_fuer_ausgabe(invoice, company) -> str:
@@ -29,7 +19,7 @@ def zahlungstext_fuer_ausgabe(invoice, company) -> str:
     if belegart(invoice.invoice_type).intern == "credit_note" and not terms:
         return d.fallback_storno
     if zahlung_an_kunde(getattr(invoice, "invoice_type", None)):
-        if _hat_zahlungsempfaenger(invoice, company):
+        if zahlungs_empfaenger(invoice, company) is not None:
             return terms or d.fallback_gutschrift_ueberweisung
         return terms or d.fallback_gutschrift_ohne
     return terms or d.fallback_zahlbar
