@@ -128,7 +128,13 @@ def test_pdf_zahlungsangaben_und_xml(pg_session, tmp_path, mit_termin):
     root = ET.fromstring(xml)
     assert root.find(f".//{RAM}SpecifiedTradePaymentTerms/{RAM}Description").text == HINWEIS
     assert (root.find(f".//{RAM}DueDateDateTime") is not None) is mit_termin
-    assert root.find(f".//{RAM}IBANID").text == IBAN_FIRMA_PROBE
+    # #340: ohne Termin mit Zahlungshinweis keine Firmen-IBAN in der XML
+    # (wie im PDF); frueher stand die IBAN trotzdem in ram:IBANID (337-3).
+    iban_el = root.find(f".//{RAM}IBANID")
+    if mit_termin:
+        assert iban_el is not None and iban_el.text == IBAN_FIRMA_PROBE
+    else:
+        assert iban_el is None
     pfad = tmp_path / "rechnung.xml"
     pfad.write_text(xml)
     ergebnis = mustang.validate(pfad)

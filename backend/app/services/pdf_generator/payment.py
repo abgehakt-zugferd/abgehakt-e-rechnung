@@ -16,7 +16,6 @@ from app.services.iban import IbanProfil
 from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 from .layout import QR_KANTE, description_markup
-from .logic import zahlung_an_kunde_beleg
 
 
 def zahlungsblock(invoice, company, small, d, payment_text_value, schrift):
@@ -31,17 +30,17 @@ def zahlungsblock(invoice, company, small, d, payment_text_value, schrift):
     ziel = zahlungs_empfaenger(invoice, company)
     if not ziel:
         return text
-    name, iban, bic, bank_name = ziel
-    iban_norm = _iban_registry(invoice, iban)
-    text.extend(_banktext(d, invoice.invoice_number, iban_norm, bic, bank_name, small))
-    payload = _payload(name, iban_norm, bic, invoice)
+    iban_norm = _iban_registry(ziel.iban, ziel.wer)
+    text.extend(_banktext(
+        d, invoice.invoice_number, iban_norm, ziel.bic, ziel.bank_name, small,
+    ))
+    payload = _payload(ziel.name, iban_norm, ziel.bic, invoice)
     if payload is None:
         return [KeepTogether(text)]
     return [_qr_tabelle(payload, d.label_scan_to_pay, small, schrift, text)]
 
 
-def _iban_registry(invoice, iban):
-    wer = "Kunde" if zahlung_an_kunde_beleg(invoice) else "Firma"
+def _iban_registry(iban, wer):
     # Option A: Registry-ungueltige Bestands-IBAN bricht die Erzeugung ab
     # (nicht still im Klartext weitergeben und nur den QR unterdruecken).
     return iban_fuer_ausgabe(iban, wer=wer, profil=IbanProfil.REGISTRY)

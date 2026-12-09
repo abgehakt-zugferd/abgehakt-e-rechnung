@@ -1,6 +1,6 @@
 """Empfehlungen: Warnungen ohne Normpflicht (Zahlungsbedingungen, Bankverbindungen)."""
 from app.models.invoice import Invoice
-from app.services.belegart import GUTSCHRIFT_TYPEN
+from app.services.belegart import zahlung_an_kunde
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 
@@ -24,5 +24,5 @@ def pruefe_empfehlungen(kontext: Pruefkontext) -> list[Issue]:
 
 
 def _gutschrift_auszahlung(invoice: Invoice) -> bool:
-    # Die Menge steht einmal in belegart.GUTSCHRIFT_TYPEN, hier nur der Leser.
-    return getattr(invoice, "invoice_type", None) in GUTSCHRIFT_TYPEN
+    # Gleiche Aufloesung wie PDF/XML (#340): belegart.zahlung_an_kunde.
+    return zahlung_an_kunde(getattr(invoice, "invoice_type", None))
