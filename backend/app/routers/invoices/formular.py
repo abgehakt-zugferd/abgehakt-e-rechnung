@@ -204,7 +204,7 @@ def _bearbeiten_antwort(request: Request, db: Session, invoice: Invoice,
         "error": meldung,
         "anzahlung_gewaehlt": anzahlungen.gewaehlte_ids(invoice),
         "anzahlung_fuer": str(invoice.id),
-    }, status_code=antwort_status(meldung=meldung))
+    }, status_code=antwort_status(meldung))
 
 
 @router.get("/{invoice_id}/bearbeiten", response_class=HTMLResponse)

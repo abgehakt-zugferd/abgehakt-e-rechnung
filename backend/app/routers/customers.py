@@ -44,7 +44,7 @@ def _render_form(
         "error": error,
         "company_vat_id": company.vat_id if company else None,
         "hinweis": hinweis,
-    }, status_code=formularfehler.antwort_status(fehler=fehler, meldung=error))
+    }, status_code=formularfehler.antwort_status(fehler))
 
 
 def _number_taken(db: Session, number: str, exclude_id=None) -> bool:

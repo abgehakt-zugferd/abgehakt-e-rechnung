@@ -124,7 +124,7 @@ def test_bearbeiten_zeigt_unlesbare_bestandsnummer_als_fehler(client, pg_session
     assert grob
     kunde = _kunde(pg_session, unlesbar)
     r = client.get(f"/customers/{kunde.id}/bearbeiten")
-    assert r.status_code == 400
+    assert r.status_code == 200
     assert f"✗ {grob}" in r.text
     assert "Hinweis: " not in r.text
 

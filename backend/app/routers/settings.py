@@ -77,9 +77,7 @@ def settings_page(
         "mail_werte": mail_werte,
         "mail_fehler": mail_fehler or {},
         "mail_platzhalter": mailtext.PLATZHALTER,
-    }, status_code=formularfehler.antwort_status(
-        fehler=fehler, meldung=error or None,
-    ))
+    }, status_code=formularfehler.antwort_status(fehler, mail_fehler or {}))
 
 
 @router.post("/firma")

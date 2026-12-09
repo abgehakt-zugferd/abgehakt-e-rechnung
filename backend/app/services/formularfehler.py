@@ -3,17 +3,20 @@
 400 statt Redirect oder stiller 200: die Maske bleibt offen, die Eingaben
 stehen noch da, und nichts wurde gespeichert (Rechnung, Einrichtung, Kunde,
 Firma - eine Konvention, #327).
+
+Anzeige ist keine Ablehnung. Nur was die Eingabe zurueckweist, geht an
+antwort_status; eine blosse Meldung auf der Seite (GET mit Bestands-USt oder
+?vies_error=, VIES-Auskunft nach Speichern mit saved=True, GET
+/settings/?error= nach Redirect) bleibt 200.
 """
 from __future__ import annotations
 
 FORMULAR_ABGELEHNT = 400
 
 
-def antwort_status(
-    fehler: dict | None = None, meldung: str | None = None,
-) -> int:
-    """HTTP-Status fuer Formular-Neuanzeige: 200 ohne Fehler, sonst abgelehnt."""
-    if fehler or meldung:
+def antwort_status(*ablehnungen) -> int:
+    """HTTP-Status: 400 wenn mindestens eine Ablehnung truthy ist, sonst 200."""
+    if any(ablehnungen):
         return FORMULAR_ABGELEHNT
     return 200
 

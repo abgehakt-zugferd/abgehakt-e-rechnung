@@ -117,4 +117,4 @@ def _mit_fehler(request: Request, db: Session, werte: dict, fehler: dict):
         "rechtsformen": RECHTSFORMEN,
         "fehler": fehler,
         "erstes_fehlerfeld": erstes_fehlerfeld(fehler, FELD_REIHENFOLGE),
-    }, status_code=antwort_status(fehler=fehler))
+    }, status_code=antwort_status(fehler))
