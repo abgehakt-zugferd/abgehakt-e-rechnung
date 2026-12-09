@@ -206,3 +206,20 @@ def test_zahlungsempfaenger_und_zahlungstext_je_einmal():
                 leser.append(rel)
     assert defs == ["services/zahlungsempfaenger.py"], defs
     assert set(leser) == {"services/belegsprache/zahlungstext_ausgabe.py"}, leser
+
+
+def test_belegdarstellung_nur_in_belegsprache():
+    """337-1: Beleg -> Darstellung loest nur belegsprache.belegdarstellung auf;
+    pdf_generator und der Zahlungstext rufen sie, statt die Sprache selbst zu lesen."""
+    defs, selbst = [], []
+    for pfad in sorted(_APP.rglob("*.py")):
+        rel = pfad.relative_to(_APP).as_posix()
+        for z in _py_zeilen_ohne_kommentar(pfad):
+            if re.search(r"def\s+belegdarstellung\b", z):
+                defs.append(rel)
+        if rel.startswith("services/pdf_generator/") or rel.endswith("zahlungstext_ausgabe.py"):
+            text = "\n".join(_py_zeilen_ohne_kommentar(pfad))
+            if "resolve_belegsprache(" in text:
+                selbst.append(rel)
+    assert defs == ["services/belegsprache/bestand.py"], defs
+    assert selbst == [], selbst
