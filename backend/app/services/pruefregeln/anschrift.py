@@ -5,7 +5,30 @@ Belegrolle und Stammdatenquelle (Firma oder Kunde). Urteil nur ueber
 adresse.anschrift_luecken.
 """
 from app.services.adresse import anschrift_luecken
+from app.services.belegrollen import besetzung
 from app.services.pruefregeln.befund import Issue
+from app.services.pruefregeln.kontext import Pruefkontext
+
+
+def verkaeufer_befunde(kontext: Pruefkontext) -> list[Issue]:
+    """Name und Anschrift des Leistenden (bei Gutschrift: der Kunde)."""
+    verkaeufer, _, verkaeufer_ist_firma = _parteien(kontext, kontext.invoice.customer)
+    return anschrift_befunde(verkaeufer, rolle="seller", ist_firma=verkaeufer_ist_firma)
+
+
+def erwerber_befunde(kontext: Pruefkontext, kunde) -> list[Issue]:
+    """Name und Anschrift des Empfaengers (bei Gutschrift: die eigene Firma)."""
+    _, erwerber, verkaeufer_ist_firma = _parteien(kontext, kunde)
+    return anschrift_befunde(erwerber, rolle="buyer", ist_firma=not verkaeufer_ist_firma)
+
+
+def _parteien(kontext: Pruefkontext, kunde):
+    # Unbekannter Typ: kein Rollentausch (besetzung wuerde werfen). Firma bleibt
+    # Leistender, Kunde Empfaenger; INVOICE_TYPE_INVALID kommt aus belegbezug.
+    if kontext.belegart is None:
+        return kontext.company, kunde, True
+    rollen = besetzung(kontext.invoice, kontext.company, kunde)
+    return rollen.verkaeufer, rollen.erwerber, rollen.verkaeufer_ist_firma
 
 
 def anschrift_befunde(partei, *, rolle: str, ist_firma: bool) -> list[Issue]:

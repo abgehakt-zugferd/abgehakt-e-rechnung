@@ -5,7 +5,7 @@ Steuerkennung, Geschäftsbrief-Pflichtangaben, VIES-Pruefstand.
 """
 from app.services.belegrollen import besetzung
 from app.services.pflichtangaben import pflichtangaben
-from app.services.pruefregeln.anschrift import anschrift_befunde
+from app.services.pruefregeln.anschrift import verkaeufer_befunde
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 from app.services.pruefregeln.ust_id import ust_id_befunde
@@ -14,25 +14,11 @@ from app.services.pruefregeln.ust_id import ust_id_befunde
 def pruefe_aussteller(kontext: Pruefkontext) -> list[Issue]:
     """Alle Befunde zum Leistungserbringer, in fester Reihenfolge."""
     befunde: list[Issue] = []
-    befunde.extend(_pruefe_anschrift(kontext))
+    befunde.extend(verkaeufer_befunde(kontext))
     befunde.extend(_pruefe_steuerkennung(kontext))
     befunde.extend(_pruefe_pflichtangaben(kontext))
     befunde.extend(_pruefe_ust_id(kontext))
     return befunde
-
-
-def _pruefe_anschrift(kontext: Pruefkontext) -> list[Issue]:
-    # Unbekannter Typ: kein Rollentausch (besetzung wuerde werfen). Wie bisher
-    # die Firma als Leistender; INVOICE_TYPE_INVALID kommt aus belegbezug.
-    if kontext.belegart is None:
-        return anschrift_befunde(
-            kontext.company, rolle="seller", ist_firma=True,
-        )
-    rollen = besetzung(kontext.invoice, kontext.company, kontext.invoice.customer)
-    return anschrift_befunde(
-        rollen.verkaeufer, rolle="seller",
-        ist_firma=rollen.verkaeufer_ist_firma,
-    )
 
 
 def _pruefe_steuerkennung(kontext: Pruefkontext) -> list[Issue]:

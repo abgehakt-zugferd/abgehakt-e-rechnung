@@ -1,9 +1,8 @@
 """§ 14 Abs. 4 Nr. 1 UStG – Leistungsempfänger."""
 from decimal import Decimal
 
-from app.services.belegrollen import besetzung
 from app.services.kunde_zuordenbar import Zuordnung, meldung_fuer, zuordnung_von
-from app.services.pruefregeln.anschrift import anschrift_befunde
+from app.services.pruefregeln.anschrift import erwerber_befunde
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 from app.services.pruefregeln.ust_id import ust_id_befunde
@@ -36,18 +35,6 @@ def _ae_land_ust_id_befunde(invoice, tax_category, customer) -> list[Issue]:
             "customer.vat_id",
         ))
     return befunde
-
-
-def _anschrift_des_erwerbers(kontext: Pruefkontext, customer) -> list[Issue]:
-    # Unbekannter Typ: kein Rollentausch (besetzung wuerde werfen); Kunde bleibt
-    # Empfaenger wie vor #335. INVOICE_TYPE_INVALID kommt aus belegbezug.
-    if kontext.belegart is None:
-        return anschrift_befunde(customer, rolle="buyer", ist_firma=False)
-    rollen = besetzung(kontext.invoice, kontext.company, customer)
-    return anschrift_befunde(
-        rollen.erwerber, rolle="buyer",
-        ist_firma=not rollen.verkaeufer_ist_firma,
-    )
 
 
 def _empfaenger_hinweise(invoice, tax_category, customer) -> list[Issue]:
@@ -109,6 +96,6 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
                 "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
             )]
     befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
-    befunde.extend(_anschrift_des_erwerbers(kontext, customer))
+    befunde.extend(erwerber_befunde(kontext, customer))
     befunde.extend(_empfaenger_hinweise(invoice, tax_category, customer))
     return befunde
