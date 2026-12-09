@@ -37,7 +37,7 @@ from app.routers.invoices.vorlagen import templates
 from app.services import anzahlungen
 from app.services.auftragszahlung import ist_rechnungsauftrag
 from app.services.belegsprache import darstellung
-from app.services.formularfehler import FORMULAR_ABGELEHNT, antwort_status
+from app.services.formularfehler import antwort_status
 from app.services.invoice_number import generate_next_invoice_number
 from app.services.rechnung.fehler import RechnungFehler
 from app.services.leistungszeit import parse_leistungszeit_from_form
@@ -86,8 +86,8 @@ def _neues_formular(request: Request, customers, company, today, delivery_defaul
         "anzahlung_gewaehlt": [],
         "anzahlung_fuer": None,
     }, status_code=(
-        (FORMULAR_ABGELEHNT if ersetzt_angefragt else 404)
-        if zustand.error else 200
+        404 if zustand.error and not ersetzt_angefragt
+        else antwort_status(zustand.error)
     ))
 
 
