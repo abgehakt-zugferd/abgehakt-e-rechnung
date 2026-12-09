@@ -120,6 +120,8 @@ def stammdaten_pruefen(*, werte: dict, eintrag: Company) -> dict[str, str]:
 
 def stammdaten_uebernehmen(company: Company, werte: dict) -> str | None:
     """Schreibt Stammdaten. USt zuerst (nebenwirkungsfrei bei Fehler)."""
+    # ZUERST pruefen, dann erst etwas setzen (siehe Kommentar in settings.save_company
+    # zum Praefix / GoBD-Archiv). uebernehmen ist nebenwirkungsfrei bei Fehler.
     if (meldung := ust_id_maske.uebernehmen(company, werte["vat_id"])):
         return meldung
     anschrift_uebernehmen(company, werte)

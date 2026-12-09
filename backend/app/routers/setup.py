@@ -63,19 +63,13 @@ def _probe(werte: dict) -> Company:
     return probe
 
 
-def _werte_aus_firma(company: Company | None) -> dict:
-    felder = ANSCHRIFT_PFLICHTFELDER + FREIE_FELDER
-    if company is None:
-        return {feld: "" for feld in felder}
-    return {feld: getattr(company, feld) or "" for feld in felder}
-
-
 @router.get("", response_class=HTMLResponse)
 def formular(request: Request, db: Session = Depends(get_db)):
     company = _company(db)
     return templates.TemplateResponse(request, "setup/index.html", {
         "company": company,
-        "werte": _werte_aus_firma(company),
+        # Dieselben Feldwerte wie GET Einstellungen (eine Quelle, D-5).
+        "werte": firmenformular.werte_aus_firma(company or Company(id=1)),
         "rechtsformen": RECHTSFORMEN,
         "fehler": {},
         "erstes_fehlerfeld": None,
