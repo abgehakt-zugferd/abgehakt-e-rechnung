@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from app.darstellung import monat_de
 from app.models.customer import Customer
 
 # Platzhalter im Kopf- und Fusstext des Kunden (Entscheidung 5).
@@ -38,10 +39,7 @@ def _leistungsmonat(von: date | None, bis: date | None) -> str:
     Massgeblich ist der Beginn des Zeitraums; fehlt er, das Ende. Ein
     Rechnungsauftrag umfasst ohnehin genau einen Kalendermonat.
     """
-    zeitpunkt = von or bis
-    if zeitpunkt is None:
-        return ""
-    return f"{zeitpunkt.month:02d}/{zeitpunkt.year:04d}"
+    return monat_de(von or bis)
 
 
 def entwurfs_vorbelegung(

@@ -47,7 +47,7 @@
 
     {% if ersetzt %}
     <div style="margin-bottom:16px; padding:12px 16px; border:2px solid var(--border); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--gold);">
-        Ersetzt Rechnung {{ ersetzt.invoice_number }} vom {{ ersetzt.issue_date.strftime('%d.%m.%Y') }}.
+        Ersetzt Rechnung {{ ersetzt.invoice_number }} vom {{ ersetzt.issue_date|datum_de }}.
         Die stornierte Rechnung steht im Beleg als Bezug (BT-25). Empfänger und Positionen sind vorbelegt und änderbar.
     </div>
     {% endif %}

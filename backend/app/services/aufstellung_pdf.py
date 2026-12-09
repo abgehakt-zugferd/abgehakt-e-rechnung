@@ -21,6 +21,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.darstellung import monat_de
 from app.services.adresse import bereinige_adresszeile2
 from app.services.belegrollen import besetzung
 from app.services.belegsprache import (
@@ -162,8 +163,10 @@ def _kopf(aufstellung, d, fonts) -> Table:
     if aufstellung.ausstellungsdatum is not None:
         zeilen.append((d.label_ausstellungsdatum,
                        d.format_datum(aufstellung.ausstellungsdatum)))
-    zeilen.append((d.label_leistungsmonat,
-                   aufstellung.leistung_von.strftime("%m/%Y")))
+    # Monat wie UI/Kopftext: eine Stelle monat_de. Belegdarstellung hat
+    # format_datum sprachabhaengig; Leistungsmonat ist de/en gleich MM/JJJJ.
+    # monat_de hier statt format_monat dort: darstellung importiert belegsprache.
+    zeilen.append((d.label_leistungsmonat, monat_de(aufstellung.leistung_von)))
     zeilen.append((d.label_zahlungsnummer, aufstellung.zahlungsnummer))
     zeilen.append((d.label_zahlungsdatum, d.format_datum(aufstellung.zahlungsdatum)))
     stil = ParagraphStyle("kopf", fontName=fonts["body"], fontSize=8,

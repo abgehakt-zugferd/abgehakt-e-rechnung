@@ -8,11 +8,13 @@ beliebig geformte Nutzlasten; fehlende oder unbrauchbare Teile bleiben leer.
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
+from app.darstellung import betrag, zeitpunkt_de
 from app.services.leistungszeitraum_anzeige import spanne_aus_gutschriften
 
 
 def _geld(wert: Optional[Decimal]) -> str:
-    return f"{wert:.2f}".replace(".", ",") if wert is not None else ""
+    # Leerer Text bei None (Vorlage zeigt dann ihren Platzhalter), sonst betrag.
+    return betrag(wert) if wert is not None else ""
 
 
 def _betrag(wert) -> Optional[Decimal]:
@@ -135,8 +137,9 @@ def zeile_aus_urteil(dateiname: str, urteil) -> dict:
         "dateiname": dateiname,
         "urteil": urteil,
         "erzeugt_am": (
-            urteil.erzeugt_am.strftime("%d.%m.%Y %H:%M")
-            if urteil.erzeugt_am else ""
+            # Leerer Text bei None (Vorlage zeigt dann ihren Platzhalter),
+            # nicht der Bindestrich aus zeitpunkt_de(None).
+            zeitpunkt_de(urteil.erzeugt_am) if urteil.erzeugt_am else ""
         ),
         "gegenstand": urteil.gegenstand or "",
         "zeitraum": urteil.zeitraum or "",

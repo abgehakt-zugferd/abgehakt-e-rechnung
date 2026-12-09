@@ -96,8 +96,9 @@ def test_d9_detail_und_liste_leistungsmonat(client, pg_session):
     liste = client.get("/aufstellungen").text
     assert "07/2026" in detail
     assert "07/2026" in liste
-    assert "07.2026" not in detail
-    assert "07.2026" not in liste
+    # Nicht auf "07.2026" negativ pruefen: steht als Teil von "01.07.2026".
+    assert ">07.2026<" not in detail
+    assert ">07.2026<" not in liste
 
 
 def test_d9_kopftext_leistungsmonat():

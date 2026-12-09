@@ -23,7 +23,7 @@
             <tbody>{% for a in aufstellungen %}
                 <tr class="table-row">
                     <td style="padding:10px 14px;"><a href="/aufstellungen/{{ a.id }}" style="color:var(--cyan);">{{ a.nummer }}</a>{% if a.storniert_id %} (Storno){% endif %}</td>
-                    <td>{{ a.customer.name }}</td><td>{{ a.leistung_von.strftime('%m.%Y') }}</td>
+                    <td>{{ a.customer.name }}</td><td>{{ a.leistung_von|monat_de }}</td>
                     <td>{{ a.netto|betrag }} {{ a.waehrung }}</td>
                     <td>{{ (a.netto if a.waehrung == 'EUR' else a.zahlbetrag_eur)|euro }}</td>
                     <td><span class="badge">{{ statusnamen[a.status] }}</span></td>

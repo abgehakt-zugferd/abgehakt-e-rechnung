@@ -37,7 +37,7 @@
     {% if invoice.ersetzte_rechnung %}
     <div style="margin-bottom:16px; padding:12px 16px; border:2px solid var(--border); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--gold);">
         <a href="/invoices/{{ invoice.ersetzte_rechnung.id }}" style="color:var(--gold); text-decoration:underline;">Ersetzt Rechnung {{ invoice.ersetzte_rechnung.invoice_number }}</a>
-        vom {{ invoice.ersetzte_rechnung.issue_date.strftime('%d.%m.%Y') }}.
+        vom {{ invoice.ersetzte_rechnung.issue_date|datum_de }}.
     </div>
     {% endif %}
 
@@ -59,25 +59,25 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" style="font-family:'VT323',monospace; font-size:var(--fs-gross);">
                     <div>
                         <p class="label">Rechnungsdatum</p>
-                        <p style="color:var(--text-hi);">{{ invoice.issue_date.strftime('%d.%m.%Y') }}</p>
+                        <p style="color:var(--text-hi);">{{ invoice.issue_date|datum_de }}</p>
                     </div>
                     <div>
                         <p class="label">Fälligkeitsdatum</p>
                         {# Ohne Fälligkeit gilt der Zahlungshinweis (BR-CO-25). #}
-                        <p style="color:var(--text-hi);">{{ invoice.due_date.strftime('%d.%m.%Y') if invoice.due_date else ('laut Zahlungshinweis' if invoice.payment_terms else '') }}</p>
+                        <p style="color:var(--text-hi);">{{ invoice.due_date|datum_de if invoice.due_date else ('laut Zahlungshinweis' if invoice.payment_terms else '') }}</p>
                     </div>
                     {% if invoice.delivery_date %}
                     <div>
                         <p class="label">Leistungsdatum</p>
-                        <p style="color:var(--text-hi);">{{ invoice.delivery_date.strftime('%d.%m.%Y') }}</p>
+                        <p style="color:var(--text-hi);">{{ invoice.delivery_date|datum_de }}</p>
                     </div>
                     {% endif %}
                     {% if invoice.service_period_start and invoice.service_period_end %}
                     <div>
                         <p class="label">Leistungszeitraum</p>
                         <p style="color:var(--text-hi);">
-                            {{ invoice.service_period_start.strftime('%d.%m.%Y') }}
-                            – {{ invoice.service_period_end.strftime('%d.%m.%Y') }}
+                            {{ invoice.service_period_start|datum_de }}
+                            – {{ invoice.service_period_end|datum_de }}
                         </p>
                     </div>
                     {% endif %}
@@ -116,7 +116,7 @@
                     {% endif %}
                     <div>
                         <p class="label">GoBD-Archiv bis</p>
-                        <p style="color:var(--text-hi);">{{ invoice.archive_until.strftime('%d.%m.%Y') if invoice.archive_until else '–' }}</p>
+                        <p style="color:var(--text-hi);">{{ invoice.archive_until|datum_de if invoice.archive_until else '–' }}</p>
                     </div>
                     <div>
                         {# Zwei getrennte Nachweise (Bauschritt 5a/5b): Die Buchhaltung
@@ -131,7 +131,7 @@
                         <p style="color:{% if kunde_zustellung_am %}var(--green){% else %}var(--text-dim){% endif %};">
                             {# Datum und Weg kommen aus dem Router: die JUENGSTE Zustellung,
                                damit ein korrigierender Vermerk hier ankommt. #}
-                            {% if kunde_zustellung_am %}Kunde: zugestellt am {{ kunde_zustellung_am.strftime('%d.%m.%Y') }}{% if kunde_weg %} ({{ kunde_weg }}){% endif %}{% else %}Kunde: nicht versendet{% endif %}
+                            {% if kunde_zustellung_am %}Kunde: zugestellt am {{ kunde_zustellung_am|datum_de }}{% if kunde_weg %} ({{ kunde_weg }}){% endif %}{% else %}Kunde: nicht versendet{% endif %}
                         </p>
                     </div>
                 </div>

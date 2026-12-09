@@ -83,6 +83,13 @@ def datum_de(wert, kurz: bool = False) -> str:
     return wert.strftime("%d.%m.%y" if kurz else "%d.%m.%Y")
 
 
+def monat_de(wert) -> str:
+    """Kalendermonat als MM/JJJJ (Leistungsmonat in UI, PDF und Rechnungstext)."""
+    if wert is None:
+        return ""
+    return f"{wert.month:02d}/{wert.year:04d}"
+
+
 def zeitpunkt_de(wert) -> str:
     """Zeitstempel als TT.MM.JJJJ HH:MM in Europe/Berlin, ohne Sekunden."""
     if wert is None:
@@ -135,6 +142,7 @@ def registriere_darstellungsfilter(templates: Jinja2Templates) -> None:
     templates.env.filters["beleg_badge"] = badge_klasse
     templates.env.filters["mit_setup_link"] = mit_setup_link
     templates.env.filters["datum_de"] = datum_de
+    templates.env.filters["monat_de"] = monat_de
     templates.env.filters["zeitpunkt_de"] = zeitpunkt_de
     templates.env.filters["uhrzeit_de"] = uhrzeit_de
     templates.env.filters["pruefort"] = pruefort
