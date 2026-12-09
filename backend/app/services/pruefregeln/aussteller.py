@@ -3,7 +3,6 @@
 Die Reihenfolge der vier Teilregeln ist Bestandteil des Vertrags: Anschrift,
 Steuerkennung, Geschäftsbrief-Pflichtangaben, VIES-Pruefstand.
 """
-from app.services.belegrollen import besetzung
 from app.services.pflichtangaben import pflichtangaben
 from app.services.pruefregeln.anschrift import verkaeufer_befunde
 from app.services.pruefregeln.befund import Issue
@@ -25,9 +24,9 @@ def _pruefe_steuerkennung(kontext: Pruefkontext) -> list[Issue]:
     # Die Steuerkennung gehört dem Leistenden, auch wenn der Erwerber den
     # Beleg ausstellt. Unbekannte Typen bekommen in belegbezug.py ihren
     # eigenen Befund.
-    if kontext.belegart is None:
+    rollen = kontext.rollen
+    if rollen is None:
         return []
-    rollen = besetzung(kontext.invoice, kontext.company, kontext.invoice.customer)
     seller = rollen.verkaeufer
     seller_field = "company" if rollen.verkaeufer_ist_firma else "customer"
     tax_category = kontext.steuerkategorie

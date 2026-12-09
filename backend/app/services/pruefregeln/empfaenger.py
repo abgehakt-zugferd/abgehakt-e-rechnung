@@ -96,6 +96,6 @@ def pruefe_leistungsempfaenger(kontext: Pruefkontext) -> list[Issue]:
                 "BUYER_NOT_ASSIGNABLE", "error", meldung_fuer(lage), "customer_id",
             )]
     befunde: list[Issue] = _ae_land_ust_id_befunde(invoice, tax_category, customer)
-    befunde.extend(erwerber_befunde(kontext, customer))
+    befunde.extend(erwerber_befunde(kontext))
     befunde.extend(_empfaenger_hinweise(invoice, tax_category, customer))
     return befunde

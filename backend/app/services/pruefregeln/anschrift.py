@@ -5,29 +5,28 @@ Belegrolle und Stammdatenquelle (Firma oder Kunde). Urteil nur ueber
 adresse.anschrift_luecken.
 """
 from app.services.adresse import anschrift_luecken
-from app.services.belegrollen import besetzung
 from app.services.pruefregeln.befund import Issue
 from app.services.pruefregeln.kontext import Pruefkontext
 
 
 def verkaeufer_befunde(kontext: Pruefkontext) -> list[Issue]:
     """Name und Anschrift des Leistenden (bei Gutschrift: der Kunde)."""
-    verkaeufer, _, verkaeufer_ist_firma = _parteien(kontext, kontext.invoice.customer)
+    verkaeufer, _, verkaeufer_ist_firma = _parteien(kontext)
     return anschrift_befunde(verkaeufer, rolle="seller", ist_firma=verkaeufer_ist_firma)
 
 
-def erwerber_befunde(kontext: Pruefkontext, kunde) -> list[Issue]:
+def erwerber_befunde(kontext: Pruefkontext) -> list[Issue]:
     """Name und Anschrift des Empfaengers (bei Gutschrift: die eigene Firma)."""
-    _, erwerber, verkaeufer_ist_firma = _parteien(kontext, kunde)
+    _, erwerber, verkaeufer_ist_firma = _parteien(kontext)
     return anschrift_befunde(erwerber, rolle="buyer", ist_firma=not verkaeufer_ist_firma)
 
 
-def _parteien(kontext: Pruefkontext, kunde):
-    # Unbekannter Typ: kein Rollentausch (besetzung wuerde werfen). Firma bleibt
+def _parteien(kontext: Pruefkontext):
+    # Unbekannter Typ (kontext.rollen None): kein Rollentausch. Firma bleibt
     # Leistender, Kunde Empfaenger; INVOICE_TYPE_INVALID kommt aus belegbezug.
-    if kontext.belegart is None:
-        return kontext.company, kunde, True
-    rollen = besetzung(kontext.invoice, kontext.company, kunde)
+    rollen = kontext.rollen
+    if rollen is None:
+        return kontext.company, kontext.invoice.customer, True
     return rollen.verkaeufer, rollen.erwerber, rollen.verkaeufer_ist_firma
 
 

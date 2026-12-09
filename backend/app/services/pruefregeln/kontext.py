@@ -10,6 +10,7 @@ from decimal import Decimal
 from app.models.company import Company
 from app.models.invoice import Invoice
 from app.services.belegart import Belegart
+from app.services.belegrollen import Besetzung
 
 
 @dataclass(frozen=True)
@@ -27,3 +28,6 @@ class Pruefkontext:
     # Abzug auf Belegebene (BG-20): Betrag und Grund sind ein Paar.
     abzug_betrag: Decimal | None
     abzug_grund: str | None
+    # Leistender/Empfaenger aus belegrollen.besetzung, einmal je Pruefung;
+    # None bei unbekannter Belegart (besetzung wuerde werfen).
+    rollen: Besetzung | None
