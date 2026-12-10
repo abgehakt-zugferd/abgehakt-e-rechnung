@@ -31,7 +31,7 @@ from app.services.auftragszahlung import (
     zahlungshinweis_aus_formular,
 )
 from app.services.belegart import InvoiceTypeNotSelectable, manuelle_belegart
-from app.services.belegsprache import belegdarstellung, gespeicherte_belegsprache
+from app.services.belegsprache import belegdarstellung
 from app.services.belegsprache.zahlungshinweis import zahlungstext_beim_speichern
 from app.services.belegsummen import Belegsummen, belegsummen
 
@@ -144,7 +144,7 @@ def _kundenhinweis(invoice: Invoice) -> str | None:
 def sprache_und_zahlung_uebernehmen(invoice: Invoice, form, company: Company) -> None:
     try:
         invoice.document_language = belegsprache_aus_form(
-            form, fehlt=gespeicherte_belegsprache(invoice.document_language),
+            form, gespeichert=invoice.document_language,
         )
         if ist_rechnungsauftrag(invoice):
             # Firmenvorgabe aus dem Formular ist keine Kundenvorgabe (#206).

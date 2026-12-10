@@ -34,15 +34,21 @@ def ungueltige_einheiten(items_json: str | None) -> tuple[str, ...]:
     return unbekannte_bezeichnungen(p.get("unit") for p in positionen if isinstance(p, dict))
 
 
-def belegsprache_aus_form(form, *, fehlt: str = "de") -> str:
+def belegsprache_aus_form(form, *, gespeichert: str | None = None) -> str:
     """Formularwert → de|en.
 
-    Fehlendes Feld: `fehlt` (Neuanlage: de zur Abwaertskompatibilitaet;
-    Bearbeiten: bisherige Sprache der Rechnung). Jeder andere Wert ist HTTP 400
-    vor Nummernvergabe. Der Resolver faellt nicht still auf Deutsch zurueck.
+    Fehlendes Feld: der gespeicherte Wert (Neuanlage: None, also de zur
+    Abwaertskompatibilitaet; Bearbeiten: bisherige Sprache der Rechnung) ueber
+    gespeicherte_belegsprache. Er wird NUR dann ausgewertet: Schickt das
+    Formular eine gueltige Sprache, repariert das Speichern einen kaputten
+    gespeicherten Wert (346-2). Jeder andere Wert ist HTTP 400 vor
+    Nummernvergabe. Der Resolver faellt nicht still auf Deutsch zurueck.
     """
     if "document_language" not in form:
-        return fehlt
+        try:
+            return gespeicherte_belegsprache(gespeichert)
+        except UnknownDocumentLanguageError as fehler:
+            raise HTTPException(400, str(fehler)) from fehler
     roh = form.get("document_language")
     try:
         return resolve_belegsprache(roh if roh is not None else "")
