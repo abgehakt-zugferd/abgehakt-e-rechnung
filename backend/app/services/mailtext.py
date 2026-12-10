@@ -10,7 +10,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.services.belegsprache import Belegsprache, darstellung, resolve_belegsprache
+from app.services.belegsprache import (
+    Belegsprache,
+    darstellung,
+    gespeicherte_belegsprache,
+    resolve_belegsprache,
+)
 
 PLATZHALTER: tuple[str, ...] = (
     "rechnungsnummer",
@@ -247,7 +252,7 @@ def buchhaltungsmail(invoice, company) -> Mailinhalt:
 
 
 def aufstellung_buchhaltungsmail(aufstellung, company) -> Mailinhalt:
-    sprache = resolve_belegsprache(aufstellung.customer.belegsprache_vorgabe or "de")
+    sprache = gespeicherte_belegsprache(aufstellung.customer.belegsprache_vorgabe)
     werte = {"rechnungsnummer": aufstellung.nummer,
              "firma": (company.name or "").strip() if company else ""}
     # Die neutrale Schablone bleibt gemeinsam. Nur Rechnungen duerfen

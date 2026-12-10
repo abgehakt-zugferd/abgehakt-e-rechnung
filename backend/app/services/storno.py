@@ -16,11 +16,11 @@ from app.models.invoice import Invoice, InvoiceItem
 from app.services import positionsangaben
 from app.services.belegart import belegart
 from app.services.archive_frist import berechne_archive_until
-from app.services.belegsprache import darstellung, resolve_belegsprache
+from app.services.belegsprache import darstellung, gespeicherte_belegsprache
 
 
 def build_storno(original: Invoice, invoice_number: str, today: date) -> Invoice:
-    sprache = resolve_belegsprache(getattr(original, "document_language", None) or "de")
+    sprache = gespeicherte_belegsprache(getattr(original, "document_language", None))
     d = darstellung(sprache)
     datum_text = d.format_datum(original.issue_date)
     self_billing = belegart(original.invoice_type).intern == "self_billing"

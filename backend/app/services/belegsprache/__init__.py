@@ -14,6 +14,7 @@ from app.services.belegsprache.grundlagen import (
     Belegsprache,
     UnknownDocumentLanguageError,
     dezimal_klartext,
+    gespeicherte_belegsprache,
     resolve_belegsprache,
 )
 from app.services.belegsprache.modell import Belegdarstellung
@@ -25,5 +26,6 @@ __all__ = [
     "belegdarstellung",
     "darstellung",
     "dezimal_klartext",
+    "gespeicherte_belegsprache",
     "resolve_belegsprache",
 ]

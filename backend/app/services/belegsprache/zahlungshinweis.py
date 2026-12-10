@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from app.services.auftragszahlung import ist_rechnungsauftrag
 from app.services.belegart import UnknownInvoiceTypeError, belegart
 from app.services.belegsprache import darstellung as darstellung_fuer
-from app.services.belegsprache import resolve_belegsprache
+from app.services.belegsprache import gespeicherte_belegsprache
 from app.services.belegsprache.modell import Belegdarstellung
 from app.services.belegsprache.zahlungsvorgabe import (
     ZahlungsvorgabeFehlt,
@@ -59,7 +59,7 @@ def zahlungstext_vor_finalisieren(invoice, company) -> None:
     """
     if ist_rechnungsauftrag(invoice):
         return
-    sprache = resolve_belegsprache(getattr(invoice, "document_language", None) or "de")
+    sprache = gespeicherte_belegsprache(getattr(invoice, "document_language", None))
     text = getattr(invoice, "payment_terms", None)
     customer = getattr(invoice, "customer", None)
     if ist_vorgabe_der_anderen_sprache(text, company, sprache):

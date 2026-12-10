@@ -28,6 +28,21 @@ def resolve_belegsprache(wert: str | None) -> Belegsprache:
     raise UnknownDocumentLanguageError(wert)
 
 
+def gespeicherte_belegsprache(wert: str | None) -> Belegsprache:
+    """Gespeicherter Sprachwert (Rechnung oder Kundenvorgabe) -> de|en.
+
+    None ergibt Deutsch: Bestand vor Migration 015 bzw. Kundenvorgabe NULL
+    meint die Firmensprache. Leer oder fremd wirft ueber resolve_belegsprache.
+
+    Abgrenzung zu belegsprache_aus_form: dort fehlt ein Formularfeld und der
+    Default-Parameter `fehlt` greift; hier liegt schon ein gespeicherter Wert
+    vor (auch wenn er NULL ist).
+    """
+    if wert is None:
+        return "de"
+    return resolve_belegsprache(wert)
+
+
 def betrag_roh(wert, nachkommastellen: int = 2) -> str:
     """Kaufmaennisch gerundete Zahl ohne Waehrung, mit englischen Trennzeichen."""
     zahl = wert if isinstance(wert, Decimal) else Decimal(str(wert))

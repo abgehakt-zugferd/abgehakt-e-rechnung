@@ -27,7 +27,7 @@ from app.services.belegrollen import besetzung
 from app.services.belegsprache import (
     Belegdarstellung,
     darstellung,
-    resolve_belegsprache,
+    gespeicherte_belegsprache,
 )
 from app.services.pdf_fuss import Fuss, leinwand
 from app.services.pdf_fonts import register_fonts
@@ -82,8 +82,8 @@ def _darstellung(aufstellung) -> Belegdarstellung:
     Ein ungueltiger gespeicherter Wert wirft (resolve_belegsprache), er
     darf nicht still auf Deutsch fallen.
     """
-    roh = getattr(aufstellung.customer, "belegsprache_vorgabe", None) or "de"
-    return darstellung(resolve_belegsprache(roh))
+    roh = getattr(aufstellung.customer, "belegsprache_vorgabe", None)
+    return darstellung(gespeicherte_belegsprache(roh))
 
 
 def _story(aufstellung, d, fonts, rollen):

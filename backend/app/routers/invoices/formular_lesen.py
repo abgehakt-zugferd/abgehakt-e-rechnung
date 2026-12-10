@@ -9,7 +9,12 @@ from fastapi import HTTPException
 from app.models.invoice import Invoice, InvoiceItem
 from app.services import belegsperre, positionsangaben
 from app.services.belegart import UnknownInvoiceTypeError, belegart
-from app.services.belegsprache import UnknownDocumentLanguageError, dezimal_klartext, resolve_belegsprache
+from app.services.belegsprache import (
+    UnknownDocumentLanguageError,
+    dezimal_klartext,
+    gespeicherte_belegsprache,
+    resolve_belegsprache,
+)
 from app.services.einheiten import UnknownUnitError, unbekannte_bezeichnungen, resolve_einheit
 
 
@@ -267,7 +272,9 @@ def vorbelegung_aus(quelle: Invoice, customers, mit_abzug: bool = False) -> tupl
         # Rechnungsinhalt der Vorlage (Platzhalter war schon ersetzt).
         kopftext=getattr(quelle, "kopftext", None),
         fusstext=getattr(quelle, "fusstext", None),
-        document_language=getattr(quelle, "document_language", None) or "de",
+        document_language=gespeicherte_belegsprache(
+            getattr(quelle, "document_language", None),
+        ),
         invoice_type=None,
     )
     return vorbelegung, items_as_json(quelle, vorlage=True), kunde_hinweis

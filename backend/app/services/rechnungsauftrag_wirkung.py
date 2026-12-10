@@ -33,6 +33,7 @@ from app.services.abrechnungsauftrag_wirkung import (
 )
 from app.services.archive_frist import berechne_archive_until
 from app.services.invoice_number import generate_next_invoice_number
+from app.services.belegsprache import gespeicherte_belegsprache
 from app.services.kundenvorgaben import entwurfs_vorbelegung
 from app.services.ersteinrichtung import ERSTEINRICHTUNG_OFFEN_MELDUNG
 from app.services.rechnung.firma import eingerichtete_firma
@@ -114,7 +115,7 @@ def _kopf(db, urteil, kunde, nutzlast):
         fusstext=vorgabe.fusstext,
         # NULL heisst die Sprache der Firma wie bisher; die Vorgabe des
         # Kunden schlaegt nur, wenn er eine traegt (Festlegung 15).
-        document_language=vorgabe.belegsprache or "de",
+        document_language=gespeicherte_belegsprache(vorgabe.belegsprache),
         # invoice_type None ist die Standardrechnung (380) - derselbe
         # Typcode, den der Leser im Auftrag bereits erzwingt.
         invoice_type=None,
