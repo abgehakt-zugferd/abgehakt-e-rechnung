@@ -172,3 +172,75 @@ def test_app_ohne_or_de_fallback():
             if _OR_DE.search(z):
                 treffer.append(f"{rel}: {z.strip()}")
     assert treffer == [], treffer
+
+
+# ── Nachtrag aus der Durchsicht von #346 ────────────────────────────────────
+
+def _mail_beleg(sprache):
+    return SimpleNamespace(
+        invoice_number="RE-2026-001", document_language=sprache,
+        gross_total=Decimal("100.00"), currency="EUR", due_date=date(2026, 9, 28),
+        customer=SimpleNamespace(name="Kunde GmbH"),
+    )
+
+
+def _mail_firma():
+    return SimpleNamespace(name="Firma Probe", address_line1="Weg 1",
+                           zip_code="10115", city="Berlin")
+
+
+def _mail_config():
+    return SimpleNamespace(mail_betreff_de=None, mail_text_de=None,
+                           mail_betreff_en=None, mail_text_en=None)
+
+
+def test_mails_lesen_none_wie_de_und_werfen_bei_leer():
+    """346-1: Rechnungs- und Buchhaltungsmail folgen derselben Regel wie PDF und XML."""
+    from app.services import mailtext
+
+    for bauen in (
+        lambda b: mailtext.rechnungsmail(b, _mail_firma(), _mail_config()),
+        lambda b: mailtext.buchhaltungsmail(b, _mail_firma()),
+    ):
+        assert bauen(_mail_beleg(None)) == bauen(_mail_beleg("de"))
+        with pytest.raises(UnknownDocumentLanguageError):
+            bauen(_mail_beleg(""))
+
+
+def test_bearbeiten_repariert_leeren_sprachwert_mit_formularwert():
+    """346-2: Schickt das Formular eine gueltige Sprache, darf ein kaputter
+    gespeicherter Wert das Speichern nicht blockieren; Bearbeiten ist der
+    Reparaturweg. Ausgewertet wird der gespeicherte Wert nur, wenn das Feld fehlt."""
+    from fastapi import HTTPException
+
+    from app.routers.invoices.formular_lesen import belegsprache_aus_form
+
+    assert belegsprache_aus_form({"document_language": "en"}, gespeichert="") == "en"
+    assert belegsprache_aus_form({}, gespeichert=None) == "de"
+    assert belegsprache_aus_form({}, gespeichert="en") == "en"
+    with pytest.raises(HTTPException) as fehler:
+        belegsprache_aus_form({}, gespeichert="")
+    assert fehler.value.status_code == 400
+
+
+def test_bearbeiten_reicht_den_rohwert_durch():
+    """346-2 am Aufrufer: sprache_und_zahlung_uebernehmen wertet den gespeicherten
+    Wert nicht vorab aus. Lint, weil der Aufruf sonst nur ueber die ganze Maske
+    erreichbar ist."""
+    pfad = _APP / "routers" / "invoices" / "formular_bearbeiten.py"
+    zeilen = " ".join(_py_zeilen_ohne_kommentar(pfad))
+    assert "gespeichert=invoice.document_language" in zeilen
+    assert "gespeicherte_belegsprache(invoice.document_language)" not in zeilen
+
+
+def test_kundenvorgabe_geht_unveraendert_in_die_vorbelegung():
+    """346-3: Die Vorbelegung macht aus einer leeren Vorgabe kein None (= Deutsch);
+    beurteilt wird erst in gespeicherte_belegsprache."""
+    from app.models.customer import Customer
+    from app.services import kundenvorgaben
+
+    for wert in (None, "de", "en", ""):
+        kunde = Customer(customer_number="K-1", name="Kunde", address_line1="Weg 1",
+                         zip_code="10115", city="Berlin", country="DE",
+                         belegsprache_vorgabe=wert)
+        assert kundenvorgaben.entwurfs_vorbelegung(kunde).belegsprache == wert
