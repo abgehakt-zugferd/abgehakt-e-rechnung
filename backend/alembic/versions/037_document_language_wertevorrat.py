@@ -5,8 +5,13 @@ Revises: 036
 Create Date: 2026-12-10
 
 invoices.document_language ist seit Migration 015 NOT NULL mit Default 'de',
-aber ohne Wertevorrat. Live nur de und en; die Migration aendert keine Daten.
-Vorbild: ck_customers_belegsprache_vorgabe_wertevorrat (025).
+aber ohne Wertevorrat. Die Migration aendert keine Daten. NOT VALID wie 035/036:
+der Bestand wird nicht geprueft, damit das Upgrade nie an einer alten Zeile einer
+fremden Installation scheitert; neue und geaenderte Zeilen gelten sofort. Bestand
+pruefen und die Bindung vollenden:
+  SELECT document_language, count(*) FROM invoices
+   WHERE document_language NOT IN ('de', 'en') GROUP BY 1;
+  ALTER TABLE invoices VALIDATE CONSTRAINT ck_invoices_document_language_wertevorrat;
 """
 from typing import Sequence, Union
 
@@ -19,16 +24,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_check_constraint(
-        "ck_invoices_document_language_wertevorrat",
-        "invoices",
-        "document_language IN ('de', 'en')",
-    )
+    op.execute("ALTER TABLE invoices ADD CONSTRAINT ck_invoices_document_language_wertevorrat "
+               "CHECK (document_language IN ('de', 'en')) NOT VALID")
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "ck_invoices_document_language_wertevorrat",
-        "invoices",
-        type_="check",
-    )
+    op.execute("ALTER TABLE invoices DROP CONSTRAINT ck_invoices_document_language_wertevorrat")
