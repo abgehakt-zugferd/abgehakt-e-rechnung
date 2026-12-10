@@ -14,6 +14,7 @@ Klammern.
 
 ### Geändert
 
+- **Datenbankregel für die Belegsprache der Rechnung, Migration 037, ändert keine Daten (#340).** `invoices.document_language` darf nur noch `de` oder `en` sein; der Bestand enthielt nichts anderes.
 - **Ein leerer oder unbekannter Sprachwert am Beleg wird nirgends mehr still als Deutsch gelesen (#340).** PDF, XML, Mails, Storno und Zahlungshinweis beurteilen den gespeicherten Wert an einer Stelle; fehlt er (NULL), gilt wie bisher Deutsch. Beim Bearbeiten repariert eine gültige Sprache aus dem Formular einen solchen Wert.
 - **Abgelehnte Formulare antworten einheitlich mit 400 (#327).** Kunden-, Firmen-, Rechnungs- und Einrichtungsformular zeigen Prüffehler weiterhin als Formularseite; der Statuscode ist jetzt überall 400 statt teils 200. Seiten, die nur einen Hinweis zeigen, ohne eine Eingabe abzulehnen, bleiben bei 200. Das gilt etwa für eine gespeicherte USt-IdNr. im falschen Format oder für die VIES-Auskunft nach dem Speichern.
 - **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.

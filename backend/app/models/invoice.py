@@ -80,6 +80,13 @@ class Invoice(Base):
             "auftragsschluessel_offen IS NULL OR auftragsschluessel_offen = auftragsschluessel",
             name="ck_invoices_auftragsschluessel_offen_wie_nachweis",
         ),
+        # Belegsprache nur de|en. Formular und Resolver sind die erste Linie;
+        # der CHECK greift auch ohne Formular. Identisch zu Migration 037
+        # (alembic check), Vorbild ck_customers_belegsprache_vorgabe_wertevorrat.
+        CheckConstraint(
+            "document_language IN ('de', 'en')",
+            name="ck_invoices_document_language_wertevorrat",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id_col
