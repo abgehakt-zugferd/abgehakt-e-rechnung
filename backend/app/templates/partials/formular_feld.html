@@ -6,7 +6,7 @@ id="{{ name }}"{% if fehler.get(name) %} aria-invalid="true" aria-describedby="{
 {% macro text(
   name, label, werte, fehler, erstes,
   required=false, typ="text", klasse="input", placeholder=None, hilfe=None,
-  multiple=false, style=None
+  multiple=false, style=None, hilfe_klasse="hilfe"
 ) %}
 <div>
     <label class="label" for="{{ name }}">{{ label|safe }}{% if required %} *{% endif %}</label>
@@ -18,7 +18,7 @@ id="{{ name }}"{% if fehler.get(name) %} aria-invalid="true" aria-describedby="{
            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
            {% if style %}style="{{ style }}"{% endif %}>
     {{ fehlerzeile(name, fehler) }}
-    {% if hilfe %}<p class="hilfe" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
+    {% if hilfe %}<p class="{{ hilfe_klasse }}" style="margin-top:6px;">{{ hilfe|safe }}</p>{% endif %}
 </div>
 {% endmacro %}
 

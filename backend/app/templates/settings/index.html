@@ -10,7 +10,11 @@
         ✓ GESPEICHERT
     </div>
     {% endif %}
+    {# Eine Zusammenfassung fuer die ganze Seite: Firmen- oder DATEV-Feldfehler
+       (#343). Die Partial bleibt allgemein und kennt keine Seitennamen. #}
+    {% with fehler = fehler or datev_fehler %}
     {% include "partials/formular_fehler_zusammenfassung.html" %}
+    {% endwith %}
 
     {% include "settings/firma_formular.html" %}
 
@@ -121,6 +125,8 @@
     </form>
 
     <!-- DATEV -->
+    {% import "partials/formular_feld.html" as datev_feld %}
+    {% set datev_erstes = erstes_datev_fehlerfeld if erstes_datev_fehlerfeld is defined else None %}
     <form method="post" action="/settings/datev" class="card">
         <h2 style="margin-bottom:6px;">DATEV UPLOAD MAIL</h2>
         <p class="hilfe hilfe--gross" style="margin-bottom:20px;">
@@ -128,22 +134,19 @@
             <strong style="color:var(--text);">Belege → Einstellungen → Upload Mail → Konfigurieren → Rechnungsausgänge</strong>.
         </p>
 
-        <div>
-            <label class="label">DATEV BCC E-Mail *</label>
-            <input type="email" name="datev_bcc_email" value="{{ effective.datev_bcc_email }}" required class="input" placeholder="rechnungen@datev-yourid.de">
-        </div>
+        {{ datev_feld.text(
+            'datev_bcc_email', 'DATEV BCC E-Mail', datev_werte, datev_fehler, datev_erstes,
+            required=true, typ='email', placeholder='rechnungen@datev-yourid.de'
+        ) }}
 
         <div style="margin-top:16px;">
-            <label class="label">Kopie an (CC)</label>
-            {# `or ''`: nullbares Feld — sonst rendert Jinja bei NULL den String "None"
-               und speichert ihn beim nächsten Absenden als echte Adresse. #}
-            <input type="email" multiple name="invoice_cc_email" value="{{ config.invoice_cc_email or '' }}" class="input" placeholder="ablage@meinefirma.de, archiv@meinefirma.de">
-            <p class="hilfe hilfe--gross" style="margin-top:6px;">
-                Vorbelegung für den Sende-Dialog; pro Rechnung änder- und löschbar.
-                Mehrere Adressen mit Komma trennen.
-                <strong style="color:var(--text);">Für den Kunden sichtbar</strong> (CC, nicht BCC).
-                Gilt für <strong style="color:var(--text);">alle</strong> Kunden und wird überlagert, sobald beim Kunden eigene Adressen hinterlegt sind.
-            </p>
+            {{ datev_feld.text(
+                'invoice_cc_email', 'Kopie an (CC)', datev_werte, datev_fehler, datev_erstes,
+                typ='email', multiple=true,
+                placeholder='ablage@meinefirma.de, archiv@meinefirma.de',
+                hilfe_klasse='hilfe hilfe--gross',
+                hilfe='Vorbelegung für den Sende-Dialog; pro Rechnung änder- und löschbar. Mehrere Adressen mit Komma trennen. <strong style="color:var(--text);">Für den Kunden sichtbar</strong> (CC, nicht BCC). Gilt für <strong style="color:var(--text);">alle</strong> Kunden und wird überlagert, sobald beim Kunden eigene Adressen hinterlegt sind.'
+            ) }}
         </div>
 
         <div style="margin-top:16px; padding:12px 16px; background:rgba(0,229,255,0.05); border:1px solid rgba(0,229,255,0.18);">

@@ -43,6 +43,8 @@ def settings_page(
     mail_fehler: dict | None = None,
     werte: dict | None = None,
     fehler: dict | None = None,
+    datev_werte: dict | None = None,
+    datev_fehler: dict | None = None,
 ):
     company = get_or_create_company(db)
     config = get_or_create_app_config(db)  # Template braucht ihn für die CC-Vorbelegung (#147)
@@ -53,7 +55,14 @@ def settings_page(
     effective = datev_email._get_effective_smtp_config(db)
     mail_werte = settings_mailtext.mail_form_werte(config, mail_werte)
     fehler = fehler or {}
+    datev_fehler = datev_fehler or {}
     werte = werte if werte is not None else firmenformular.werte_aus_firma(company)
+    # `or ""`: nullbare Spalten. Sonst rendert Jinja bei NULL den String "None",
+    # und das naechste Absenden speichert ihn als echte Adresse.
+    datev_werte = datev_werte if datev_werte is not None else {
+        "datev_bcc_email": effective.datev_bcc_email or "",
+        "invoice_cc_email": config.invoice_cc_email or "",
+    }
     return templates.TemplateResponse(request, "settings/index.html", {
         "company": company,
         "rechtsformen": RECHTSFORMEN,
@@ -77,7 +86,12 @@ def settings_page(
         "mail_werte": mail_werte,
         "mail_fehler": mail_fehler or {},
         "mail_platzhalter": mailtext.PLATZHALTER,
-    }, status_code=formularfehler.antwort_status(fehler, mail_fehler or {}))
+        "datev_werte": datev_werte,
+        "datev_fehler": datev_fehler,
+        "erstes_datev_fehlerfeld": next(iter(datev_fehler), None),
+    }, status_code=formularfehler.antwort_status(
+        fehler, mail_fehler or {}, datev_fehler,
+    ))
 
 
 @router.post("/firma")
@@ -159,15 +173,26 @@ def save_smtp(
 
 @router.post("/datev")
 def save_datev(
+    request: Request,
     datev_bcc_email: str = Form(""),
     invoice_cc_email: str = Form(""),
     db: Session = Depends(get_db),
 ):
     # Vor dem Anlegen der Zeile prüfen (#58): eine abgelehnte Eingabe darf nichts
     # schreiben, auch nicht die DATEV-Adresse aus demselben Formular.
+    werte = {
+        "datev_bcc_email": datev_bcc_email,
+        "invoice_cc_email": invoice_cc_email,
+    }
     cc_fehler = empfaenger.pruefe(invoice_cc_email)
     if cc_fehler:
-        return RedirectResponse(url=f"/settings?error={cc_fehler}", status_code=303)
+        return settings_page(
+            request,
+            db,
+            saved=False,
+            datev_werte=werte,
+            datev_fehler={"invoice_cc_email": cc_fehler},
+        )
     config = get_or_create_app_config(db)
     config.datev_bcc_email = datev_bcc_email.strip() if datev_bcc_email else None
     # Leer heißt „keine Kopie" — NULL, nicht der leere String (#147). Mehrere

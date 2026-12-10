@@ -61,7 +61,7 @@ def _doc_und_canvas(output_path, invoice, company, d, rollen, body):
     # bei Gutschriften bekommt der Kunde das Geld, die Firmenbank waere eine
     # Zahlungsaufforderung, die niemandem zusteht (#18).
     ziel = zahlungs_empfaenger(invoice, company)
-    fuss = Fuss(company, d, rollen=rollen, schrift=body, breite=A4[0] - 4 * cm,
+    fuss = Fuss(d, rollen=rollen, schrift=body, breite=A4[0] - 4 * cm,
                 links=2 * cm, bank=ziel if ziel and ziel.wer == "Firma" else None)
     doc = SimpleDocTemplate(
         str(output_path),
