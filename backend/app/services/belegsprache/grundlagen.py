@@ -36,9 +36,10 @@ def gespeicherte_belegsprache(wert: str | None) -> Belegsprache:
     nicht (invoices.document_language ist seit Migration 015 NOT NULL). Leer
     oder fremd wirft ueber resolve_belegsprache.
 
-    Abgrenzung zu belegsprache_aus_form: dort fehlt ein Formularfeld und der
-    Default-Parameter `fehlt` greift; hier liegt schon ein gespeicherter Wert
-    vor (auch wenn er NULL ist).
+    Abgrenzung zu belegsprache_aus_form: dort entscheidet der Formularwert,
+    und nur wenn das Feld fehlt, gilt der gespeicherte Wert ueber diese
+    Funktion; hier liegt schon ein gespeicherter Wert vor (auch wenn er NULL
+    ist).
     """
     if wert is None:
         return "de"

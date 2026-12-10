@@ -79,7 +79,7 @@ def _darstellung(aufstellung) -> Belegdarstellung:
     Ein eigenes Sprachfeld hat die Aufstellung nicht (7a): Sie entsteht aus
     einem § 8b-Auftrag, der keine Sprache traegt. Empfaenger ist der Auszahler
     hinter der partner_id — dessen Erwartung steht als Vorgabe am Kunden.
-    Ein ungueltiger gespeicherter Wert wirft (resolve_belegsprache), er
+    Ein ungueltiger gespeicherter Wert wirft (gespeicherte_belegsprache), er
     darf nicht still auf Deutsch fallen.
     """
     roh = getattr(aufstellung.customer, "belegsprache_vorgabe", None)
