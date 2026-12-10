@@ -33,7 +33,7 @@ LINIE = colors.HexColor("#c8c8c8")
 
 
 class Fuss:
-    def __init__(self, company, d: Belegdarstellung, *, schrift: str, breite: float,
+    def __init__(self, d: Belegdarstellung, *, schrift: str, breite: float,
                  links: float, bank: ZahlungsEmpfaenger | None, rollen: Besetzung):
         self._links = links
         self._breite = breite

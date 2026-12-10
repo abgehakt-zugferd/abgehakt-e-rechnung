@@ -61,7 +61,7 @@ def erzeuge_pdf(aufstellung, company, ziel: Path) -> None:
     # IBAN waere eine Zahlungsaufforderung, die niemandem zusteht — dieselbe
     # Begruendung wie bei der Gutschrift (#18).
     rollen = besetzung(aufstellung, company, aufstellung.customer)
-    fuss = Fuss(company, d, rollen=rollen, schrift=schrift,
+    fuss = Fuss(d, rollen=rollen, schrift=schrift,
                 breite=_BREITE, links=_RAND, bank=None)
     doc = SimpleDocTemplate(
         str(ziel), pagesize=A4,
