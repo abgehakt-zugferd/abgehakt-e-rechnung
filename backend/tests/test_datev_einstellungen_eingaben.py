@@ -56,6 +56,8 @@ def test_ungueltige_cc_behaelt_beide_eingaben_und_lehnt_mit_400_ab(pg_session):
     assert input_value(r.text, "datev_bcc_email") == datev_neu
     assert input_value(r.text, "invoice_cc_email") == cc_ungueltig
     assert_feldfehler(r.text, "invoice_cc_email", meldung)
+    # Zusammenfassung oben mit Sprunglink zum Feld, wie bei den anderen Masken.
+    assert 'href="#invoice_cc_email"' in r.text
 
     pg_session.expire_all()
     cfg = pg_session.query(AppConfig).filter(AppConfig.id == 1).first()

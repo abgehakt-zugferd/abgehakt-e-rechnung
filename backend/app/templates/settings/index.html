@@ -10,7 +10,11 @@
         ✓ GESPEICHERT
     </div>
     {% endif %}
+    {# Eine Zusammenfassung fuer die ganze Seite: Firmen- oder DATEV-Feldfehler
+       (#343). Die Partial bleibt allgemein und kennt keine Seitennamen. #}
+    {% with fehler = fehler or datev_fehler %}
     {% include "partials/formular_fehler_zusammenfassung.html" %}
+    {% endwith %}
 
     {% include "settings/firma_formular.html" %}
 

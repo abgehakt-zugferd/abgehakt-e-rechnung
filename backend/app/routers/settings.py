@@ -57,6 +57,8 @@ def settings_page(
     fehler = fehler or {}
     datev_fehler = datev_fehler or {}
     werte = werte if werte is not None else firmenformular.werte_aus_firma(company)
+    # `or ""`: nullbare Spalten. Sonst rendert Jinja bei NULL den String "None",
+    # und das naechste Absenden speichert ihn als echte Adresse.
     datev_werte = datev_werte if datev_werte is not None else {
         "datev_bcc_email": effective.datev_bcc_email or "",
         "invoice_cc_email": config.invoice_cc_email or "",

@@ -37,18 +37,11 @@ def test_anschrift_setzen_nicht_in_den_formularmodulen():
 
 
 def test_fehlerbox_ohne_feldfehler_nur_im_partial():
-    """329-5: Die allgemeine Fehlerbox steht nur in der Zusammenfassungs-Partial.
-
-    Muster schliesst datev_fehler ein (#343): DATEV-Feldfehler duerfen die
-    Banner-Bedingung ebenfalls sperren, sonst erscheint die Meldung doppelt.
-    """
+    """329-5: Die allgemeine Fehlerbox steht nur in der Zusammenfassungs-Partial."""
     treffer = []
     for pfad in sorted(_VORLAGEN.rglob("*.html")):
         ohne = _JINJA_KOMMENTAR.sub("", pfad.read_text(encoding="utf-8"))
-        if re.search(
-            r"\{%\s*if\s+not\s+fehler\s+and\s+not\s+datev_fehler\s+and\s+error\s*%\}",
-            ohne,
-        ):
+        if re.search(r"\{%\s*if\s+not\s+fehler\s+and\s+error\s*%\}", ohne):
             treffer.append(pfad.relative_to(_VORLAGEN).as_posix())
     assert treffer == ["partials/formular_fehler_zusammenfassung.html"], treffer
 
