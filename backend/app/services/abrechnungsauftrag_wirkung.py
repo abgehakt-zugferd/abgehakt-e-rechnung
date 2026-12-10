@@ -30,7 +30,6 @@ from app.services import auftragsschluessel
 from app.services.archive_frist import berechne_archive_until
 from app.services.belegsprache import darstellung, gespeicherte_belegsprache
 from app.services.belegsprache.zahlungshinweis import zahlungstext_beim_speichern
-from app.services.kundenvorgaben import entwurfs_vorbelegung
 from app.services.invoice_number import generate_next_invoice_number
 from app.services.kunde_zuordenbar import Zuordnung, kennung_aufloesen, meldung_fuer
 from app.services.ersteinrichtung import ERSTEINRICHTUNG_OFFEN_MELDUNG
@@ -80,16 +79,6 @@ def _datum(wert) -> Optional[date]:
     return date.fromisoformat(wert) if wert else None
 
 
-def _belegsprache_aus_vorgabe(kunde: Customer, von, bis):
-    """Nur die Sprache der Kundenvorgabe; Kopf/Fuss/Hinweis bleiben ungenutzt.
-
-    Dieselbe Quelle wie rechnungsauftrag_wirkung (Festlegung 15):
-    entwurfs_vorbelegung + gespeicherte_belegsprache; NULL ergibt de.
-    """
-    vorgabe = entwurfs_vorbelegung(kunde, von, bis)
-    return gespeicherte_belegsprache(vorgabe.belegsprache)
-
-
 def _gutschrift_entwurf(
     db: Session,
     *,
@@ -105,7 +94,10 @@ def _gutschrift_entwurf(
     notiz: str,
     urteil: Belegurteil,
 ) -> Invoice:
-    sprache = _belegsprache_aus_vorgabe(kunde, von, bis)
+    # Nur die Sprachvorgabe des Kunden (Festlegung 15, wie beim Rechnungsauftrag;
+    # NULL heisst Firmensprache de). Kopf-/Fusstext und Zahlungshinweis des
+    # Kunden gelten fuer diese Gutschriften nicht (nicht freigegeben, #340).
+    sprache = gespeicherte_belegsprache(kunde.belegsprache_vorgabe)
     zahlung = zahlungstext_beim_speichern(
         belegart, company.payment_terms_default, company,
         due_date=faellig, issue_date=ausstellung, customer=kunde,
