@@ -21,7 +21,7 @@ from app.services.belegart import UnknownInvoiceTypeError, belegart
 from app.services.bezahlt_am import fruehestes_zahlungsdatum
 from app.services.einheiten import UnknownUnitError
 from app.services.ersatzrechnung import ErsatzNichtMoeglich, pruefe_ersetzbar
-from app.services.belegsprache import darstellung, gespeicherte_belegsprache
+from app.services.belegsprache import belegdarstellung
 from app.services.rechnung.pruefung import run_validation, xml_hash
 from app.services.storno_wirkung import stornobelege_zu
 from app.zeit import heute, kalendertag
@@ -111,7 +111,7 @@ def _storno_endgueltig_hinweis(invoice: Invoice) -> Markup | None:
     original = invoice.original_invoice
     link = (Markup('<a href="/invoices/{}" style="color:var(--gold); text-decoration:underline;">{}</a>')
             .format(original.id, original.invoice_number) if original else "")
-    text = darstellung(gespeicherte_belegsprache(invoice.document_language)).storno_endgueltig
+    text = belegdarstellung(invoice).storno_endgueltig
     return Markup(text).format(original=link)
 
 

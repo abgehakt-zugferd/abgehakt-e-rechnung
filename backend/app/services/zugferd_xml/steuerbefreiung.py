@@ -1,7 +1,7 @@
 """Steuerbefreiungstexte und Profil-Kennungen fuer die CII-Erzeugung."""
 from app.models.invoice import Invoice
 from app.services.belegart import im_gutschriftverfahren
-from app.services.belegsprache import darstellung, gespeicherte_belegsprache
+from app.services.belegsprache import belegdarstellung
 
 PROFILE_IDS = {
     # ZUGFeRD 2.5 / Factur-X 1.09 (gültig ab 30.06.2026): EN16931-ID vereinfacht
@@ -40,5 +40,4 @@ def exemption_reason(invoice: Invoice) -> str | None:
     cat = getattr(invoice, "tax_category", "S")
     if cat not in EXEMPTION_REASONS:
         return None
-    sprache = gespeicherte_belegsprache(getattr(invoice, "document_language", None))
-    return darstellung(sprache).steuerhinweis(cat, gutschriftverfahren=im_gutschriftverfahren(invoice))
+    return belegdarstellung(invoice).steuerhinweis(cat, gutschriftverfahren=im_gutschriftverfahren(invoice))

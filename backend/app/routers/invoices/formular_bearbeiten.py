@@ -31,7 +31,7 @@ from app.services.auftragszahlung import (
     zahlungshinweis_aus_formular,
 )
 from app.services.belegart import InvoiceTypeNotSelectable, manuelle_belegart
-from app.services.belegsprache import darstellung, gespeicherte_belegsprache
+from app.services.belegsprache import belegdarstellung, gespeicherte_belegsprache
 from app.services.belegsprache.zahlungshinweis import zahlungstext_beim_speichern
 from app.services.belegsummen import Belegsummen, belegsummen
 
@@ -161,9 +161,7 @@ def sprache_und_zahlung_uebernehmen(invoice: Invoice, form, company: Company) ->
             invoice.invoice_type, invoice.payment_terms, company,
             due_date=invoice.due_date, issue_date=invoice.issue_date,
             customer=invoice.customer,
-            darstellung=darstellung(
-                gespeicherte_belegsprache(invoice.document_language),
-            ),
+            darstellung=belegdarstellung(invoice),
         )
     except HTTPException as fehler:
         raise FormularFehler(fehler.detail) from fehler
