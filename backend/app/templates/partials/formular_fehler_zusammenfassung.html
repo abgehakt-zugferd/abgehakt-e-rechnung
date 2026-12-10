@@ -1,15 +1,19 @@
 {# Fehler-Zusammenfassung mit Sprunglinks (323-1a/1b); Reihenfolge kommt aus fehler. #}
-{% if fehler %}
+{% set datev_fehler = datev_fehler if datev_fehler is defined else {} %}
+{% if fehler or datev_fehler %}
 <div role="alert" style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
     <p style="margin-bottom:8px;">Bitte die markierten Felder prüfen:</p>
     <ul style="margin:0; padding-left:1.2em;">
         {% for name, msg in fehler.items() %}
         <li><a href="#{{ name }}" style="color:var(--pink);">{{ msg }}</a></li>
         {% endfor %}
+        {% for name, msg in datev_fehler.items() %}
+        <li><a href="#{{ name }}" style="color:var(--pink);">{{ msg }}</a></li>
+        {% endfor %}
     </ul>
 </div>
 {% endif %}
-{% if not fehler and error %}
+{% if not fehler and not datev_fehler and error %}
 <div style="margin-bottom:16px; padding:12px 16px; background:rgba(255,77,124,0.08); border:2px solid rgba(255,77,124,0.3); font-family:'VT323',monospace; font-size:var(--fs-gross); color:var(--pink);">
     ✗ {{ error }}
 </div>
