@@ -235,13 +235,16 @@ def test_s1_de_und_en_entwurf_anlegen_ungueltig_vor_zaehler(pg_session):
         assert r.status_code == 400
         assert _zaehler(pg_session) == zaehler_nach_ok
 
-    # Direkt gesetzter unbekannter Code: harter Fehler vor PDF.
+    # Direkt gesetzter unbekannter Code: harter Fehler vor PDF. Seit Migration
+    # 037 laesst die Datenbank "xx" nicht mehr zu (#340); der Wert steht deshalb
+    # nur am Objekt, ohne Flush, und der Resolver muss trotzdem werfen.
     inv = _entwurf(pg_session, kunde, document_language="de")
-    inv.document_language = "xx"
-    pg_session.commit()
     company = pg_session.query(Company).filter(Company.id == 1).one()
-    with pytest.raises(UnknownDocumentLanguageError):
-        pdf_generator.generate_pdf(inv, company, Path("/tmp/should-not-exist.pdf"))
+    with pg_session.no_autoflush:
+        inv.document_language = "xx"
+        with pytest.raises(UnknownDocumentLanguageError):
+            pdf_generator.generate_pdf(inv, company, Path("/tmp/should-not-exist.pdf"))
+    pg_session.rollback()
 
 
 # ── S2 / S3 ────────────────────────────────────────────────────────────────

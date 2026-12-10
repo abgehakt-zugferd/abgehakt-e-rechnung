@@ -3,7 +3,7 @@ from app.laender import bereinige_land
 from app.models.invoice import Invoice
 from app.services.adresse import bereinige_adresszeile2
 from app.services.belegrollen import Partei
-from app.services.belegsprache import resolve_belegsprache
+from app.services.belegsprache import gespeicherte_belegsprache
 from app.services.pflichtangaben import pflichtangaben
 
 from app.services.zugferd_xml.format import esc
@@ -41,7 +41,7 @@ def seller_legal_xml(company: Partei, invoice: Invoice) -> str:
     CII-Reihenfolge: Name, Description, SpecifiedLegalOrganization, DefinedTradeContact.
     Dieselben Zeilen wie im PDF-Fuß, damit beide Teile des Belegs dasselbe sagen.
     """
-    sprache = resolve_belegsprache(getattr(invoice, "document_language", None) or "de")
+    sprache = gespeicherte_belegsprache(getattr(invoice, "document_language", None))
     angaben = pflichtangaben(company, sprache)
     teile = []
     if angaben.zeilen:

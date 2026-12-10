@@ -27,7 +27,7 @@ from app.services.belegrollen import besetzung
 from app.services.belegsprache import (
     Belegdarstellung,
     darstellung,
-    resolve_belegsprache,
+    gespeicherte_belegsprache,
 )
 from app.services.pdf_fuss import Fuss, leinwand
 from app.services.pdf_fonts import register_fonts
@@ -79,11 +79,11 @@ def _darstellung(aufstellung) -> Belegdarstellung:
     Ein eigenes Sprachfeld hat die Aufstellung nicht (7a): Sie entsteht aus
     einem § 8b-Auftrag, der keine Sprache traegt. Empfaenger ist der Auszahler
     hinter der partner_id — dessen Erwartung steht als Vorgabe am Kunden.
-    Ein ungueltiger gespeicherter Wert wirft (resolve_belegsprache), er
+    Ein ungueltiger gespeicherter Wert wirft (gespeicherte_belegsprache), er
     darf nicht still auf Deutsch fallen.
     """
-    roh = getattr(aufstellung.customer, "belegsprache_vorgabe", None) or "de"
-    return darstellung(resolve_belegsprache(roh))
+    roh = getattr(aufstellung.customer, "belegsprache_vorgabe", None)
+    return darstellung(gespeicherte_belegsprache(roh))
 
 
 def _story(aufstellung, d, fonts, rollen):

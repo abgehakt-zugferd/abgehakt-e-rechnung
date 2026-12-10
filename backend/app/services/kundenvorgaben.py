@@ -66,5 +66,7 @@ def entwurfs_vorbelegung(
     if fusstext is not None:
         fusstext = fusstext.replace(PLATZHALTER_LEISTUNGSMONAT, monat)
     zahlungshinweis = (kunde.zahlungshinweis or "").strip() or None
-    belegsprache = (kunde.belegsprache_vorgabe or "").strip() or None
+    # Unveraendert weiter: beurteilt wird erst in gespeicherte_belegsprache
+    # (346-3); ein eigenes strip-or-None machte aus "" still Deutsch.
+    belegsprache = kunde.belegsprache_vorgabe
     return Vorbelegung(kopftext, fusstext, zahlungshinweis, belegsprache)

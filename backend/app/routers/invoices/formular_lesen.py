@@ -9,7 +9,12 @@ from fastapi import HTTPException
 from app.models.invoice import Invoice, InvoiceItem
 from app.services import belegsperre, positionsangaben
 from app.services.belegart import UnknownInvoiceTypeError, belegart
-from app.services.belegsprache import UnknownDocumentLanguageError, dezimal_klartext, resolve_belegsprache
+from app.services.belegsprache import (
+    UnknownDocumentLanguageError,
+    dezimal_klartext,
+    gespeicherte_belegsprache,
+    resolve_belegsprache,
+)
 from app.services.einheiten import UnknownUnitError, unbekannte_bezeichnungen, resolve_einheit
 
 
@@ -29,15 +34,21 @@ def ungueltige_einheiten(items_json: str | None) -> tuple[str, ...]:
     return unbekannte_bezeichnungen(p.get("unit") for p in positionen if isinstance(p, dict))
 
 
-def belegsprache_aus_form(form, *, fehlt: str = "de") -> str:
+def belegsprache_aus_form(form, *, gespeichert: str | None = None) -> str:
     """Formularwert → de|en.
 
-    Fehlendes Feld: `fehlt` (Neuanlage: de zur Abwaertskompatibilitaet;
-    Bearbeiten: bisherige Sprache der Rechnung). Jeder andere Wert ist HTTP 400
-    vor Nummernvergabe. Der Resolver faellt nicht still auf Deutsch zurueck.
+    Fehlendes Feld: der gespeicherte Wert (Neuanlage: None, also de zur
+    Abwaertskompatibilitaet; Bearbeiten: bisherige Sprache der Rechnung) ueber
+    gespeicherte_belegsprache. Er wird NUR dann ausgewertet: Schickt das
+    Formular eine gueltige Sprache, repariert das Speichern einen kaputten
+    gespeicherten Wert (346-2). Jeder andere Wert ist HTTP 400 vor
+    Nummernvergabe. Der Resolver faellt nicht still auf Deutsch zurueck.
     """
     if "document_language" not in form:
-        return fehlt
+        try:
+            return gespeicherte_belegsprache(gespeichert)
+        except UnknownDocumentLanguageError as fehler:
+            raise HTTPException(400, str(fehler)) from fehler
     roh = form.get("document_language")
     try:
         return resolve_belegsprache(roh if roh is not None else "")
@@ -267,7 +278,9 @@ def vorbelegung_aus(quelle: Invoice, customers, mit_abzug: bool = False) -> tupl
         # Rechnungsinhalt der Vorlage (Platzhalter war schon ersetzt).
         kopftext=getattr(quelle, "kopftext", None),
         fusstext=getattr(quelle, "fusstext", None),
-        document_language=getattr(quelle, "document_language", None) or "de",
+        document_language=gespeicherte_belegsprache(
+            getattr(quelle, "document_language", None),
+        ),
         invoice_type=None,
     )
     return vorbelegung, items_as_json(quelle, vorlage=True), kunde_hinweis

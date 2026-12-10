@@ -1,4 +1,7 @@
-from app.services.belegsprache.grundlagen import Belegsprache, resolve_belegsprache
+from app.services.belegsprache.grundlagen import (
+    Belegsprache,
+    gespeicherte_belegsprache,
+)
 from app.services.belegsprache.modell import Belegdarstellung
 from app.services.belegsprache.texte_de import DARSTELLUNG_DE
 from app.services.belegsprache.texte_en import DARSTELLUNG_EN
@@ -21,7 +24,6 @@ def belegdarstellung(beleg) -> Belegdarstellung:
     Code wirft, statt den Beleg still deutsch zu beschriften. Eine Stelle fuer
     PDF und ZUGFeRD-XML (337-1).
     """
-    roh = getattr(beleg, "document_language", None)
-    if roh is None:
-        roh = "de"
-    return darstellung(resolve_belegsprache(roh))
+    return darstellung(gespeicherte_belegsprache(
+        getattr(beleg, "document_language", None),
+    ))

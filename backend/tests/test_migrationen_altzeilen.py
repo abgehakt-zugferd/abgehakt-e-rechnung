@@ -1,9 +1,10 @@
-"""NOT VALID trägt: Altzeilen mit leerem Land bremsen das Upgrade nicht (035, 036).
+"""NOT VALID trägt: Altzeilen bremsen das Upgrade nicht (035, 036, 037).
 
-Fremde Installationen können Zeilen mit country='' haben. Die CHECKs der Migrationen
-035 (customers) und 036 (company) sind deshalb NOT VALID: das Upgrade läuft mit der
-Altzeile durch, neue Zeilen mit '' scheitern danach und der Fehler nennt den
-Constraint. Ohne NOT VALID bräche das Upgrade bei der fremden Installation ab.
+Fremde Installationen können Zeilen mit country='' (035 customers, 036 company) oder
+mit einer fremden Belegsprache (037 invoices) haben. Diese CHECKs sind deshalb NOT
+VALID: das Upgrade läuft mit der Altzeile durch, neue Zeilen mit dem Wert scheitern
+danach und der Fehler nennt den Constraint. Ohne NOT VALID bräche das Upgrade bei der
+fremden Installation ab.
 """
 import os
 
@@ -104,3 +105,26 @@ def test_altzeile_firma_mit_leerem_land_bremst_036_nicht(wegwerf_db):
              "VALUES (2, 'Firma', 'Weg 1', '10115', 'Berlin', '')",
         "ck_company_country_nicht_leer")
 
+
+def test_altzeile_rechnung_mit_fremder_sprache_bremst_037_nicht(wegwerf_db):
+    url, cfg = wegwerf_db
+    command.upgrade(cfg, "036")
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        conn.execute(text(
+            "INSERT INTO invoices (invoice_number, issue_date, payment_terms, "
+            "document_language) VALUES ('RE-ALT-1', '2026-01-05', 'Hinweis', 'fr')"))
+        conn.commit()
+    engine.dispose()
+
+    command.upgrade(cfg, "head")
+
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        assert conn.execute(text(
+            "SELECT count(*) FROM invoices WHERE document_language = 'fr'")).scalar() == 1
+    engine.dispose()
+    _scheitert_mit(
+        url, "INSERT INTO invoices (invoice_number, issue_date, payment_terms, "
+             "document_language) VALUES ('RE-NEU-1', '2026-01-05', 'Hinweis', 'fr')",
+        "ck_invoices_document_language_wertevorrat")

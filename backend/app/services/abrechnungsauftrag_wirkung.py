@@ -28,7 +28,7 @@ from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceItem
 from app.services import auftragsschluessel
 from app.services.archive_frist import berechne_archive_until
-from app.services.belegsprache import darstellung
+from app.services.belegsprache import darstellung, gespeicherte_belegsprache
 from app.services.belegsprache.zahlungshinweis import zahlungstext_beim_speichern
 from app.services.invoice_number import generate_next_invoice_number
 from app.services.kunde_zuordenbar import Zuordnung, kennung_aufloesen, meldung_fuer
@@ -77,6 +77,90 @@ def _kunde(db: Session, partner_id) -> Customer:
 
 def _datum(wert) -> Optional[date]:
     return date.fromisoformat(wert) if wert else None
+
+
+def _gutschrift_entwurf(
+    db: Session,
+    *,
+    company: Company,
+    kunde: Customer,
+    belegart: str,
+    kategorie: str,
+    ausstellung: date,
+    faellig: date,
+    von,
+    bis,
+    schluessel,
+    notiz: str,
+    urteil: Belegurteil,
+) -> Invoice:
+    # Nur die Sprachvorgabe des Kunden (Festlegung 15, wie beim Rechnungsauftrag;
+    # NULL heisst Firmensprache de). Kopf-/Fusstext und Zahlungshinweis des
+    # Kunden gelten fuer diese Gutschriften nicht (nicht freigegeben, #340).
+    sprache = gespeicherte_belegsprache(kunde.belegsprache_vorgabe)
+    zahlung = zahlungstext_beim_speichern(
+        belegart, company.payment_terms_default, company,
+        due_date=faellig, issue_date=ausstellung, customer=kunde,
+        darstellung=darstellung(sprache),
+    )
+    entwurf = Invoice(
+        invoice_number=generate_next_invoice_number(db, issue_date=ausstellung),
+        customer_id=kunde.id,
+        issue_date=ausstellung,
+        due_date=faellig,
+        service_period_start=von,
+        service_period_end=bis,
+        payment_terms=zahlung,
+        buyer_reference=schluessel,
+        notes=notiz,
+        document_language=sprache,
+        tax_category=kategorie,
+        invoice_type=belegart,
+        status="draft",
+        uebergabe_beleg_id=urteil.beleg_id,
+        uebergabe_beleg_sha256=urteil.beleg_sha256,
+    )
+    # Nachweis und Sperre wie bei der 380 (Festlegung 12): Ohne sie findet
+    # dokument_zu die Gutschrift nie, und ein zweites Einlesen desselben
+    # Auftrags legte sie doppelt an (#264). Der Leser verlangt den
+    # Schluessel ab Fassung 1.8; ohne ihn bleibt der Entwurf ungesperrt.
+    if schluessel is not None:
+        auftragsschluessel.belegen(entwurf, schluessel)
+    return entwurf
+
+
+def _positionen_buchen(db: Session, entwurf: Invoice, gutschrift, satz) -> None:
+    netto_summe = Decimal("0")
+    steuer_summe = Decimal("0")
+    for lfd, position in enumerate(gutschrift.get("positionen") or [], 1):
+        # #163: Der Leser erzwingt die Geldform (genau zwei Nachkommastellen),
+        # deshalb wird hier nicht gerundet - ein quantize ohne Rundungsart
+        # machte aus "0.005" still eine 0.00, stillschweigend halb-gerade.
+        netto = Decimal(str(position["netto"]))
+        # Dieselbe kaufmaennische Herleitung wie im Leser, nicht ein zweites
+        # Runden mit eigenem Tuning: hier wird gerechnet, also HALF_UP.
+        steuer = herleitungsbetrag(netto, satz)
+        db.add(InvoiceItem(
+            invoice_id=entwurf.id,
+            position=lfd,
+            description=str(position.get("bezeichnung", "")).strip(),
+            basis_netto=(position.get("herleitung") or {}).get("basis_netto"),
+            satz=(position.get("herleitung") or {}).get("satz"),
+            unit="Pauschal",
+            quantity=Decimal("1"),
+            unit_price=netto,
+            tax_rate=satz,
+            net_amount=netto,
+            tax_amount=steuer,
+            gross_amount=netto + steuer,
+        ))
+        netto_summe += netto
+        steuer_summe += steuer
+
+    entwurf.net_total = netto_summe
+    entwurf.tax_total = steuer_summe
+    entwurf.gross_total = netto_summe + steuer_summe
+    entwurf.archive_until = berechne_archive_until(entwurf.issue_date)
 
 
 def entwuerfe_anlegen(
@@ -131,68 +215,17 @@ def entwuerfe_anlegen(
             schluessel = None
         zeitraum_notiz = zeitraum_text(zeitraum)
         notiz = f"Abrechnungsauftrag {zeitraum_notiz}, {projekt}".strip(", ")
+        von = _datum(zeitraum.get("von"))
+        bis = _datum(zeitraum.get("bis"))
 
-        zahlung = zahlungstext_beim_speichern(
-            belegart, company.payment_terms_default, company,
-            due_date=faellig, issue_date=ausstellung, customer=kunde,
-            darstellung=darstellung("de"),
+        entwurf = _gutschrift_entwurf(
+            db, company=company, kunde=kunde, belegart=belegart,
+            kategorie=kategorie, ausstellung=ausstellung, faellig=faellig,
+            von=von, bis=bis, schluessel=schluessel, notiz=notiz, urteil=urteil,
         )
-        entwurf = Invoice(
-            invoice_number=generate_next_invoice_number(db, issue_date=ausstellung),
-            customer_id=kunde.id,
-            issue_date=ausstellung,
-            due_date=faellig,
-            service_period_start=_datum(zeitraum.get("von")),
-            service_period_end=_datum(zeitraum.get("bis")),
-            payment_terms=zahlung,
-            buyer_reference=schluessel,
-            notes=notiz,
-            tax_category=kategorie,
-            invoice_type=belegart,
-            status="draft",
-            uebergabe_beleg_id=urteil.beleg_id,
-            uebergabe_beleg_sha256=urteil.beleg_sha256,
-        )
-        # Nachweis und Sperre wie bei der 380 (Festlegung 12): Ohne sie findet
-        # dokument_zu die Gutschrift nie, und ein zweites Einlesen desselben
-        # Auftrags legte sie doppelt an (#264). Der Leser verlangt den
-        # Schluessel ab Fassung 1.8; ohne ihn bleibt der Entwurf ungesperrt.
-        if schluessel is not None:
-            auftragsschluessel.belegen(entwurf, schluessel)
         db.add(entwurf)
         db.flush()
-
-        netto_summe = Decimal("0")
-        steuer_summe = Decimal("0")
-        for lfd, position in enumerate(gutschrift.get("positionen") or [], 1):
-            # #163: Der Leser erzwingt die Geldform (genau zwei Nachkommastellen),
-            # deshalb wird hier nicht gerundet - ein quantize ohne Rundungsart
-            # machte aus "0.005" still eine 0.00, stillschweigend halb-gerade.
-            netto = Decimal(str(position["netto"]))
-            # Dieselbe kaufmaennische Herleitung wie im Leser, nicht ein zweites
-            # Runden mit eigenem Tuning: hier wird gerechnet, also HALF_UP.
-            steuer = herleitungsbetrag(netto, satz)
-            db.add(InvoiceItem(
-                invoice_id=entwurf.id,
-                position=lfd,
-                description=str(position.get("bezeichnung", "")).strip(),
-                basis_netto=(position.get("herleitung") or {}).get("basis_netto"),
-                satz=(position.get("herleitung") or {}).get("satz"),
-                unit="Pauschal",
-                quantity=Decimal("1"),
-                unit_price=netto,
-                tax_rate=satz,
-                net_amount=netto,
-                tax_amount=steuer,
-                gross_amount=netto + steuer,
-            ))
-            netto_summe += netto
-            steuer_summe += steuer
-
-        entwurf.net_total = netto_summe
-        entwurf.tax_total = steuer_summe
-        entwurf.gross_total = netto_summe + steuer_summe
-        entwurf.archive_until = berechne_archive_until(entwurf.issue_date)
+        _positionen_buchen(db, entwurf, gutschrift, satz)
         entwuerfe.append(entwurf)
 
     if not entwuerfe:

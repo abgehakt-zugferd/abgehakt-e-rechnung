@@ -1,7 +1,7 @@
 """Betreff und Rumpf der Rechnungsmail je Belegsprache.
 
 Reine Textlogik ohne SMTP und ohne HTTP. Die Sprache kommt ausschliesslich
-aus `invoice.document_language` ueber `belegsprache.resolve_belegsprache`.
+aus `invoice.document_language` ueber `belegsprache.gespeicherte_belegsprache`.
 Platzhalter werden mit einem engen Ausdruck ersetzt, nicht mit der
 eingebauten Formatmethode von str und nicht mit einer Schablonensprache.
 """
@@ -10,7 +10,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.services.belegsprache import Belegsprache, darstellung, resolve_belegsprache
+from app.services.belegsprache import (
+    Belegsprache,
+    darstellung,
+    gespeicherte_belegsprache,
+)
 
 PLATZHALTER: tuple[str, ...] = (
     "rechnungsnummer",
@@ -217,7 +221,7 @@ def _fuss(company, sprache: Belegsprache) -> str:
 
 
 def rechnungsmail(invoice, company, config) -> Mailinhalt:
-    sprache = resolve_belegsprache(getattr(invoice, "document_language", None))
+    sprache = gespeicherte_belegsprache(getattr(invoice, "document_language", None))
     schablone = _schablone_aus_config(config, sprache)
     werte = _werte(invoice, company, sprache)
     betreff = _ersetze(schablone.betreff, werte)
@@ -235,7 +239,7 @@ def buchhaltungsmail(invoice, company) -> Mailinhalt:
     wie die Kundenmail, deshalb ohne eigenen config-Parameter (siehe
     _BUCHHALTUNG_BETREFF, warum diese Schablone nicht konfigurierbar ist).
     """
-    sprache = resolve_belegsprache(getattr(invoice, "document_language", None))
+    sprache = gespeicherte_belegsprache(getattr(invoice, "document_language", None))
     werte = _werte(invoice, company, sprache)
     hinweis = {
         "de": "Das Dokument enthält die strukturierten ZUGFeRD-Rechnungsdaten "
@@ -247,7 +251,7 @@ def buchhaltungsmail(invoice, company) -> Mailinhalt:
 
 
 def aufstellung_buchhaltungsmail(aufstellung, company) -> Mailinhalt:
-    sprache = resolve_belegsprache(aufstellung.customer.belegsprache_vorgabe or "de")
+    sprache = gespeicherte_belegsprache(aufstellung.customer.belegsprache_vorgabe)
     werte = {"rechnungsnummer": aufstellung.nummer,
              "firma": (company.name or "").strip() if company else ""}
     # Die neutrale Schablone bleibt gemeinsam. Nur Rechnungen duerfen

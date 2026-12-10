@@ -162,8 +162,8 @@ als Platzhalter und der Leerzeilenregel oben bleibt dieses Verhalten erhalten.
 
 ## Sprachwahl beim Versand
 
-Die Sprache kommt ueber `belegsprache.resolve_belegsprache(invoice.document_language)`. Ein
-gespeicherter Wert, der weder `de` noch `en` ist, faellt **nicht** still auf Deutsch zurueck,
+Die Sprache kommt ueber `belegsprache.gespeicherte_belegsprache(invoice.document_language)`;
+NULL ergibt Deutsch. Ein gespeicherter Wert, der weder `de` noch `en` ist, faellt **nicht** still auf Deutsch zurueck,
 sondern laesst den Versand mit einer verstaendlichen Meldung scheitern. Das ist die
 ausdrueckliche Doktrin des Moduls: ein fremdsprachiger Beleg darf nicht unbemerkt falsch
 beschriftet werden. Die Spalte hat `server_default="de"` und ist `not null`; der Fall ist
