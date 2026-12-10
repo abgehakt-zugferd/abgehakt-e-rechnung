@@ -186,20 +186,6 @@ def test_einstellungen_speichern_mehrere_adressen(pg_session):
     assert cfg.invoice_cc_email == "ablage@example.de, archiv@example.de"
 
 
-def test_einstellungen_weisen_ungueltige_adresse_ab(pg_session):
-    # Erwartung 303+error= (alt) -> 400 mit Formularbody (#343): gleiche Ablehnung
-    # wie die anderen Einstellungs-Masken (#327), Eingaben bleiben sichtbar.
-    # Geaendert: backend/tests/test_cc_mehrere_empfaenger.py:193-194.
-    _config(pg_session, invoice_cc_email="ablage@example.de")
-    r = _client(pg_session).post("/settings/datev", data={
-        "datev_bcc_email": "datev@example.de", "invoice_cc_email": "ohne-at-zeichen"})
-    assert r.status_code == 400
-    assert "ohne-at-zeichen" in r.text
-    pg_session.expire_all()
-    cfg = pg_session.query(AppConfig).filter(AppConfig.id == 1).first()
-    assert cfg.invoice_cc_email == "ablage@example.de"
-
-
 # ── Mailkopf ────────────────────────────────────────────────────────────────
 
 def test_cc_kopf_traegt_beide_adressen(tmp_path):

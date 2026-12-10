@@ -17,7 +17,8 @@ from app.main import app
 from app.models.app_config import AppConfig
 from app.models.customer import Customer
 from app.models.invoice import Invoice
-from app.services import datev_email
+from app.services import datev_email, empfaenger
+from tests.helpers.formular_html import assert_feldfehler, input_value
 
 
 def teardown_function():
@@ -46,9 +47,41 @@ def test_einstellungen_speichern_cc_adresse(pg_session):
         "invoice_cc_email": "  ablage@example.de  ",
     })
     assert r.status_code == 303
+    assert r.headers["location"] == "/settings?saved=true"
     pg_session.expire_all()
     cfg = pg_session.query(AppConfig).filter(AppConfig.id == 1).first()
     assert cfg.invoice_cc_email == "ablage@example.de"
+    assert cfg.datev_bcc_email == "datev@example.de"
+
+
+def test_ungueltige_cc_behaelt_beide_eingaben_und_lehnt_mit_400_ab(pg_session):
+    """#343: Die Ablehnung rendert die Seite neu, statt per Redirect die
+    Eingaben zu verlieren. Meldung am Feld und in der Zusammenfassung, nichts
+    gespeichert, auch die gueltige DATEV-Adresse aus demselben Formular nicht."""
+    _config(pg_session, datev_bcc_email="alt-datev@example.de",
+            invoice_cc_email="ablage@example.de")
+    meldung = empfaenger.pruefe("ohne-at-zeichen")
+    assert meldung is not None
+    r = _client(pg_session).post("/settings/datev", data={
+        "datev_bcc_email": "neu-datev@example.de", "invoice_cc_email": "ohne-at-zeichen"})
+    assert r.status_code == 400
+    assert input_value(r.text, "datev_bcc_email") == "neu-datev@example.de"
+    assert input_value(r.text, "invoice_cc_email") == "ohne-at-zeichen"
+    assert_feldfehler(r.text, "invoice_cc_email", meldung)
+    assert 'href="#invoice_cc_email"' in r.text
+    pg_session.expire_all()
+    cfg = pg_session.query(AppConfig).filter(AppConfig.id == 1).first()
+    assert cfg.datev_bcc_email == "alt-datev@example.de"
+    assert cfg.invoice_cc_email == "ablage@example.de"
+
+
+def test_einstellungsseite_belegt_datev_felder_aus_bestand(pg_session):
+    _config(pg_session, datev_bcc_email="datev@example.de",
+            invoice_cc_email="ablage@example.de")
+    r = _client(pg_session).get("/settings/")
+    assert r.status_code == 200
+    assert input_value(r.text, "datev_bcc_email") == "datev@example.de"
+    assert input_value(r.text, "invoice_cc_email") == "ablage@example.de"
 
 
 def test_leeres_cc_feld_wird_zu_null(pg_session):
