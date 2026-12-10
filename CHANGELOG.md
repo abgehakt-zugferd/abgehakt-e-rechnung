@@ -14,7 +14,7 @@ Klammern.
 
 ### Geändert
 
-- **Ein leerer Sprachwert am Beleg scheitert jetzt überall gleich, statt teils still deutsch zu werden (#340).**
+- **Ein leerer oder unbekannter Sprachwert am Beleg wird nirgends mehr still als Deutsch gelesen (#340).** PDF, XML, Mails, Storno und Zahlungshinweis beurteilen den gespeicherten Wert an einer Stelle; fehlt er (NULL), gilt wie bisher Deutsch. Beim Bearbeiten repariert eine gültige Sprache aus dem Formular einen solchen Wert.
 - **Abgelehnte Formulare antworten einheitlich mit 400 (#327).** Kunden-, Firmen-, Rechnungs- und Einrichtungsformular zeigen Prüffehler weiterhin als Formularseite; der Statuscode ist jetzt überall 400 statt teils 200. Seiten, die nur einen Hinweis zeigen, ohne eine Eingabe abzulehnen, bleiben bei 200. Das gilt etwa für eine gespeicherte USt-IdNr. im falschen Format oder für die VIES-Auskunft nach dem Speichern.
 - **Gleichlauf-Bootstrap folgt Vorlage v2.** Der Pre-Push räumt den Temp-Ordner über einen Trap vor dem Block, auch beim Abbruch. Für den Betrieb ändert sich nichts.
 - **Reverse Charge (AE): Monaco und Isle of Man akzeptieren FR- bzw. GB-Präfixe (#316).** Bei Kunden mit Land MC bzw. IM warnen französische bzw. britische USt-IdNr. nicht mehr als fremdes Präfix.

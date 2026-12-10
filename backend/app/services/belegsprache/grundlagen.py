@@ -31,8 +31,10 @@ def resolve_belegsprache(wert: str | None) -> Belegsprache:
 def gespeicherte_belegsprache(wert: str | None) -> Belegsprache:
     """Gespeicherter Sprachwert (Rechnung oder Kundenvorgabe) -> de|en.
 
-    None ergibt Deutsch: Bestand vor Migration 015 bzw. Kundenvorgabe NULL
-    meint die Firmensprache. Leer oder fremd wirft ueber resolve_belegsprache.
+    None ergibt Deutsch: Die Kundenvorgabe NULL meint die Firmensprache, und
+    ein noch nicht gespeicherter Beleg traegt den Spalten-Default `de` noch
+    nicht (invoices.document_language ist seit Migration 015 NOT NULL). Leer
+    oder fremd wirft ueber resolve_belegsprache.
 
     Abgrenzung zu belegsprache_aus_form: dort fehlt ein Formularfeld und der
     Default-Parameter `fehlt` greift; hier liegt schon ein gespeicherter Wert
