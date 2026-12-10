@@ -22,6 +22,7 @@ from app.services.belegsprache import Belegdarstellung
 from app.services.belegrollen import Besetzung
 from app.services.iban import IbanProfil
 from app.services.pflichtangaben import pflichtangaben
+from app.services.zahlungsempfaenger import ZahlungsEmpfaenger
 
 GROESSE = 7
 ABSTAND_UNTEN = 1.0 * cm
@@ -33,14 +34,14 @@ LINIE = colors.HexColor("#c8c8c8")
 
 class Fuss:
     def __init__(self, company, d: Belegdarstellung, *, schrift: str, breite: float,
-                 links: float, mit_bank: bool, rollen: Besetzung):
+                 links: float, bank: ZahlungsEmpfaenger | None, rollen: Besetzung):
         self._links = links
         self._breite = breite
         stil = ParagraphStyle("fuss", fontName=schrift, fontSize=GROESSE,
                               leading=GROESSE + 2, textColor=GRAU)
         spalten = [_firma(rollen.verkaeufer), _steuer_und_register(rollen.verkaeufer, d), []]
-        if mit_bank:
-            spalten[2] = _bank(company)
+        if bank is not None:
+            spalten[2] = _bank(bank)
         zellen = [[Paragraph("<br/>".join(escape(z) for z in spalte), stil) for spalte in spalten]]
         self._tabelle = Table(zellen, colWidths=[breite / 3] * 3)
         self._tabelle.setStyle(TableStyle([
@@ -93,14 +94,15 @@ def _steuer_und_register(company, d: Belegdarstellung) -> list[str]:
     return zeilen + list(pflichtangaben(company, d.code).zeilen)
 
 
-def _bank(company) -> list[str]:
-    if not company.bank_iban:
-        return []
-    zeilen = [company.bank_name] if company.bank_name else []
-    iban = iban_fuer_ausgabe(company.bank_iban, wer="Firma", profil=IbanProfil.REGISTRY)
+def _bank(ziel: ZahlungsEmpfaenger) -> list[str]:
+    """Bankspalte aus der Empfaengerstelle (344-2): der Fuss liest keine
+    Firmen-Bankfelder selbst und kann deshalb keine andere Bank zeigen als
+    Zahlungsblock und XML."""
+    zeilen = [ziel.bank_name] if ziel.bank_name else []
+    iban = iban_fuer_ausgabe(ziel.iban, wer=ziel.wer, profil=IbanProfil.REGISTRY)
     zeilen.append(f"IBAN: {iban}")
-    if company.bank_bic:
-        zeilen.append(f"BIC: {company.bank_bic}")
+    if ziel.bic:
+        zeilen.append(f"BIC: {ziel.bic}")
     return zeilen
 
 

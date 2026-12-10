@@ -78,8 +78,8 @@ damit niemand die Honorargutschrift für die Korrektur einer Rechnung hält.
 
 Der Code kennt 389 bereits an drei Stellen richtig: `TYPCODE_BELEGART` in
 `abrechnungsauftrag_wirkung.py` trennt 389 von 381, die Steuer wird aus dem Status des
-Kunden abgeleitet, und `_gutschrift_zahlung_an_kunde` in `zugferd_xml.py` lässt die
-Zahlung bei 389 an den Kunden gehen. Falsch ist nicht alles,
+Kunden abgeleitet, und `zahlungsempfaenger.zahlungs_empfaenger` lässt die
+Zahlung bei 389 an den Kunden gehen (PDF und XML aus dieser einen Stelle, #340). Falsch ist nicht alles,
 sondern eine bestimmte Annahme: dass der Verkäufer immer die eigene Firma ist.
 
 Fünf Befunde, jeder am Quelltext belegt:
@@ -181,7 +181,7 @@ zusammenfällt:
 
 | Frage | Wer | Warum nicht hier |
 |---|---|---|
-| Wer bekommt das Geld? | schon heute richtig: bei 389 der Kunde (`_gutschrift_zahlung_an_kunde` in `zugferd_xml.py`, EPC-QR über `_zahlung_an_kunde` in `pdf_generator.py`) | Zahlungsempfänger ist eine eigene Frage. Bei einer Gutschrift an einen Kleinunternehmer könnte sie anders ausgehen als die Verkäuferrolle. |
+| Wer bekommt das Geld? | schon heute richtig: bei 389 der Kunde (`zahlungsempfaenger.zahlungs_empfaenger` für Zahlungsblock, EPC-QR, PDF-Fuß und ZUGFeRD-PaymentMeans, #340) | Zahlungsempfänger ist eine eigene Frage. Bei einer Gutschrift an einen Kleinunternehmer könnte sie anders ausgehen als die Verkäuferrolle. |
 | Wer bekommt die Mail? | der Kunde (Versandroute in `routers/invoices.py`) | Versandempfänger ist der Adressat des Belegs, nicht der Leistende. |
 | Wer fragt bei VIES an? | die Firma fragt, der Kunde wird geprüft (`pruefe_ust_id_vies` in `services/ust_id_pruefung.py`, aufgerufen aus `routers/customers.py`) | Der Anfragende ist immer die eigene Firma, unabhängig von der Belegart. |
 

@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 from reportlab.platypus import Paragraph
 
 from app.models.invoice import Invoice
-from app.services.belegart import belegart, zahlung_an_kunde
+from app.services.belegart import belegart
 from app.services.belegsprache import Belegdarstellung, belegdarstellung
 from app.services.zugferd_xml import EXEMPTION_REASONS
 
@@ -18,18 +18,6 @@ from .layout import description_markup, item_style
 # AE immer zweisprachig). Ob eine Steuerzeile angezeigt wird, richtet sich weiter
 # nach den Kategorien in EXEMPTION_REASONS (XML-Tabelle), nicht nach dem Wortlaut.
 TAX_NOTICE_KATEGORIEN = frozenset(EXEMPTION_REASONS)
-
-
-# Welche Belegarten an den Kunden zahlen (und damit ohne eigenen Bankblock
-# auskommen), entscheidet belegart.zahlung_an_kunde ueber die aufgeloeste
-# Belegart — hier nur der Leser.
-def ist_gutschrift(invoice) -> bool:
-    return zahlung_an_kunde(getattr(invoice, "invoice_type", None))
-
-
-def zahlung_an_kunde_beleg(invoice) -> bool:
-    """Gutschrift: Überweisung an den Kunden (nicht an die Firma)."""
-    return ist_gutschrift(invoice)
 
 
 def document_title(invoice) -> str:

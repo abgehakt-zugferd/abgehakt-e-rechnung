@@ -168,14 +168,6 @@ def invoice_type_ungesetzt(spalte):
     return spalte.is_(None)
 
 
-# Gutschriften im Geldfluss samt Alias-Schreibweisen. Abgeleitet aus _ALIASES
-# (Issue #172), bewusst ohne 389-Storno und ohne Korrektur — siehe zahlung_an_kunde.
-# Einzige verbleibende Leserin: pruefregeln/empfehlungen.py (Kunden-IBAN-Warnung).
-GUTSCHRIFT_TYPEN = frozenset(
-    k for k in rohwerte("credit_note", "self_billing") if k is not None
-)
-
-
 def ist_storno(invoice_type: str | None) -> bool:
     """True, wenn die Belegart ein Original aufhebt (Gutschrift oder 389-Storno)."""
     return belegart(invoice_type).intern in _STORNO_INTERN
@@ -184,10 +176,10 @@ def ist_storno(invoice_type: str | None) -> bool:
 def zahlung_an_kunde(invoice_type: str | None) -> bool:
     """Zahlungsfluss dieser Belegart geht an den KUNDEN (nicht an die Firma).
 
-    PDF-Bankblock und XML-PaymentMeans rufen das hier ab. Entscheidend ist die
-    aufgeloeste Belegart, damit gespeicherte Aliase ("self-billing", "credit",
-    "storno") mitgemeint sind — belegrollen.besetzung loest genauso auf, die
-    rohe Menge in GUTSCHRIFT_TYPEN tat es nicht. Bewusst False fuer das
+    PDF-Bankblock, PDF-Fuss und XML-PaymentMeans rufen das ueber
+    zahlungs_empfaenger ab. Entscheidend ist die aufgeloeste Belegart, damit
+    gespeicherte Aliase ("self-billing", "credit", "storno") mitgemeint sind —
+    belegrollen.besetzung loest genauso auf. Bewusst False fuer das
     389-Storno (261): der Geldfluss kehrt sich um, der Kunde zahlt der Firma.
     Ein unbekannter Wert zahlt niemals an den Kunden (False statt Wurf)."""
     try:

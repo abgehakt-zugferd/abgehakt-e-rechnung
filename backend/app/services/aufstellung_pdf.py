@@ -62,7 +62,7 @@ def erzeuge_pdf(aufstellung, company, ziel: Path) -> None:
     # Begruendung wie bei der Gutschrift (#18).
     rollen = besetzung(aufstellung, company, aufstellung.customer)
     fuss = Fuss(company, d, rollen=rollen, schrift=schrift,
-                breite=_BREITE, links=_RAND, mit_bank=False)
+                breite=_BREITE, links=_RAND, bank=None)
     doc = SimpleDocTemplate(
         str(ziel), pagesize=A4,
         leftMargin=_RAND, rightMargin=_RAND, topMargin=_RAND,

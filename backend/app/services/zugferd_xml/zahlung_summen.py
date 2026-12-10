@@ -7,9 +7,10 @@ from app.models.invoice import Invoice
 from app.services import anzahlungen
 from app.services.auftragszahlung import ist_rechnungsauftrag
 from app.services.bankverbindung import iban_fuer_ausgabe
-from app.services.belegart import belegart, zahlung_an_kunde
+from app.services.belegart import belegart
 from app.services.belegsummen import Belegsummen
 from app.services.iban import IbanProfil
+from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 from app.services.belegsprache.zahlungstext_ausgabe import zahlungstext_fuer_ausgabe
 from app.services.zugferd_xml.format import esc, fmt_amount, fmt_date, item_tax_category, rate_percent_xml
@@ -104,18 +105,6 @@ def payment_means_xml(iban: str, bic: str | None = None, *, wer: str) -> str:
             </ram:SpecifiedTradeSettlementPaymentMeans>"""
 
 
-def company_payment_means_xml(company: Company) -> str:
-    if not company.bank_iban:
-        return ""
-    return payment_means_xml(company.bank_iban, company.bank_bic, wer="Firma")
-
-
-def gutschrift_zahlung_an_kunde(invoice: Invoice) -> bool:
-    # Zahlungsfluss entscheidet belegart.zahlung_an_kunde ueber die
-    # aufgeloeste Belegart — hier nur der Leser.
-    return zahlung_an_kunde(getattr(invoice, "invoice_type", None))
-
-
 def payment_terms_xml(invoice: Invoice, company: Company) -> str:
     """Gutschrift ohne Fälligkeit: keine Zahlungsaufforderung in der XML (#48).
 
@@ -140,14 +129,11 @@ def payment_terms_xml(invoice: Invoice, company: Company) -> str:
 
 
 def settlement_payment_xml(invoice: Invoice, company: Company) -> str:
-    customer = invoice.customer
-    if gutschrift_zahlung_an_kunde(invoice):
-        if customer and customer.bank_iban:
-            return payment_means_xml(
-                customer.bank_iban, customer.bank_bic, wer="Kunde"
-            )
+    # PaymentMeans nur aus zahlungs_empfaenger (#340): kein Empfaenger, kein Block.
+    ziel = zahlungs_empfaenger(invoice, company)
+    if ziel is None:
         return ""
-    return company_payment_means_xml(company)
+    return payment_means_xml(ziel.iban, ziel.bic, wer=ziel.wer)
 
 
 def monetary_summation_xml(invoice: Invoice, summen: Belegsummen) -> str:

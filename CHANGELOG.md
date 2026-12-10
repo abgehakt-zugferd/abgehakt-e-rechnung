@@ -22,6 +22,7 @@ Klammern.
 
 ### Behoben
 
+- **XML trägt keine IBAN mehr, wenn das PDF keine Bankverbindung zeigt (Beleg ohne Fälligkeit mit Zahlungshinweis) (#340).** PDF-Fuß und Zahlungsblock sowie ZUGFeRD-PaymentMeans urteilen jetzt an einer Stelle (`zahlungs_empfaenger`); bisher fehlte die Bank im PDF, die XML trug trotzdem die Firmen-IBAN.
 - **Belegliste zeigt Beträge mit Tausenderpunkt und kaufmännisch gerundet, Zeitstempel in Ortszeit; Leistungsmonat überall als MM/JJJJ.** Summe und Erzeugt-am in der Belegliste folgten eigenen Formatierungen (ohne Tausenderpunkt, halb-gerade Rundung, UTC); Leistungsmonat erschien in Aufstellungsliste und -detail als MM.JJJJ statt wie im Beleg-PDF und Rechnungstext als MM/JJJJ. Alles läuft jetzt über dieselbe Darstellungsstelle.
 - **Ersteinrichtung prüft und speichert die Firmendaten wie die Einstellungen.** Ungültige USt-IdNr., IBAN, BIC oder Land werden abgelehnt; gültige USt-IdNr. werden normalisiert; alle Fehler erscheinen auf einmal. Bisher speicherte die Einrichtung ungeprüft und brach beim ersten Fehler ab.
 - **XML-Zahlungstext folgt jetzt der Belegsprache und Belegart wie das PDF.** Fehlt der Zahlungshinweis am Beleg, tragen PDF und ZUGFeRD BT-20 denselben Fallback (Sprache, Storno, Gutschrift); bisher blieb die XML fest bei einem deutschen Standardtext.

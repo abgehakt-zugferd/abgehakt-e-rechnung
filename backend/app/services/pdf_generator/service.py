@@ -11,10 +11,10 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from app.models.company import Company
 from app.models.invoice import Invoice
-from app.services.auftragszahlung import ohne_ueberweisungsaufforderung
 from app.services.belegrollen import besetzung
 from app.services.pdf_fonts import register_fonts
 from app.services.pdf_fuss import Fuss, leinwand
+from app.services.zahlungsempfaenger import zahlungs_empfaenger
 
 from .blocks import (
     append_adress_und_angabenblock,
@@ -28,7 +28,7 @@ from .blocks import (
     create_styles,
 )
 from .layout import description_markup, draft_watermark
-from .logic import belegdarstellung, ist_gutschrift
+from .logic import belegdarstellung
 from .totals import append_steuer_und_summenblock
 
 
@@ -57,9 +57,12 @@ def generate_pdf(invoice: Invoice, company: Company, output_path: Path, draft: b
 
 
 def _doc_und_canvas(output_path, invoice, company, d, rollen, body):
-    mit_bank = not ist_gutschrift(invoice) and not ohne_ueberweisungsaufforderung(invoice)
+    # Fuss-Bank nur, wenn zahlungs_empfaenger die Firma liefert (#340, 344-2):
+    # bei Gutschriften bekommt der Kunde das Geld, die Firmenbank waere eine
+    # Zahlungsaufforderung, die niemandem zusteht (#18).
+    ziel = zahlungs_empfaenger(invoice, company)
     fuss = Fuss(company, d, rollen=rollen, schrift=body, breite=A4[0] - 4 * cm,
-                links=2 * cm, mit_bank=mit_bank)
+                links=2 * cm, bank=ziel if ziel and ziel.wer == "Firma" else None)
     doc = SimpleDocTemplate(
         str(output_path),
         pagesize=A4,
